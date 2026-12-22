@@ -29,7 +29,7 @@ const ClerkProvider = dynamic(() =>
  * @param {*} param0
  * @returns
  */
-const MyApp = ({ Component, pageProps }) => {
+const LegacyApp = ({ Component, pageProps }) => {
   // 一些可能出现 bug 的样式，可以统一放入该钩子进行调整
   useAdjustStyle()
 
@@ -72,4 +72,12 @@ const MyApp = ({ Component, pageProps }) => {
   )
 }
 
+const MyApp = ({ Component, pageProps }) => {
+  if (Component.houttuyniaLauncher) {
+    return <Component {...pageProps} />
+  }
+  return <LegacyApp Component={Component} pageProps={pageProps} />
+}
+
 export default MyApp
+

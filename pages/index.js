@@ -4,7 +4,8 @@ import { getGlobalData, getPostBlocks } from '@/lib/db/getSiteData'
 import { generateRobotsTxt } from '@/lib/robots.txt'
 import { generateRss } from '@/lib/rss'
 import { generateSitemapXml } from '@/lib/sitemap.xml'
-import { DynamicLayout } from '@/themes/theme'
+import Launcher from '@/components/houttuynia/Launcher'
+import { buildLauncherData } from '@/components/houttuynia/data'
 import { generateRedirectJson } from '@/lib/redirect'
 import { checkDataFromAlgolia } from '@/lib/plugins/algolia'
 
@@ -13,10 +14,8 @@ import { checkDataFromAlgolia } from '@/lib/plugins/algolia'
  * @param {*} props
  * @returns
  */
-const Index = props => {
-  const theme = siteConfig('THEME', BLOG.THEME, props.NOTION_CONFIG)
-  return <DynamicLayout theme={theme} layoutName='LayoutIndex' {...props} />
-}
+const Index = props => <Launcher {...props} />
+Index.houttuyniaLauncher = true
 
 /**
  * SSG 获取数据
@@ -26,6 +25,7 @@ export async function getStaticProps(req) {
   const { locale } = req
   const from = 'index'
   const props = await getGlobalData({ from, locale })
+  const launcherData = buildLauncherData(props.allPages)
   const POST_PREVIEW_LINES = siteConfig(
     'POST_PREVIEW_LINES',
     12,
@@ -74,7 +74,7 @@ export async function getStaticProps(req) {
   delete props.allPages
 
   return {
-    props,
+    props: { launcherData },
     revalidate: process.env.EXPORT
       ? undefined
       : siteConfig(
@@ -86,3 +86,4 @@ export async function getStaticProps(req) {
 }
 
 export default Index
+
