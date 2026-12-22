@@ -1,4 +1,5 @@
 import BLOG from '@/blog.config'
+import { officialArticleProps } from '@/lib/notion/official'
 import { siteConfig } from '@/lib/config'
 import { getGlobalData, getPost } from '@/lib/db/getSiteData'
 import { checkSlugHasOneSlash, processPostData } from '@/lib/utils/post'
@@ -48,6 +49,7 @@ export async function getStaticProps({ params: { prefix, slug }, locale }) {
   const fullSlug = prefix + '/' + slug
   const from = `slug-props-${fullSlug}`
   const props = await getGlobalData({ from, locale })
+  if (props.notionOfficial) return officialArticleProps(props, fullSlug)
 
   // 在列表内查找文章
   props.post = props?.allPages?.find(p => {

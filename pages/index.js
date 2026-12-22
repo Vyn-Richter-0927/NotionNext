@@ -26,6 +26,7 @@ export async function getStaticProps(req) {
   const from = 'index'
   const props = await getGlobalData({ from, locale })
   const launcherData = buildLauncherData(props.allPages, props.notionUnavailable)
+  if (props.notionOfficial) return { props: { launcherData }, revalidate: 60 }
   const POST_PREVIEW_LINES = siteConfig(
     'POST_PREVIEW_LINES',
     12,

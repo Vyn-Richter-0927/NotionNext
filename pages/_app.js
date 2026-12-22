@@ -73,7 +73,7 @@ const LegacyApp = ({ Component, pageProps }) => {
 }
 
 const MyApp = ({ Component, pageProps }) => {
-  if (Component.houttuyniaLauncher) {
+  if (Component.houttuyniaLauncher || pageProps.houttuyniaArticle) {
     return <Component {...pageProps} />
   }
   return <LegacyApp Component={Component} pageProps={pageProps} />

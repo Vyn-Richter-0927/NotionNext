@@ -50,7 +50,7 @@ export async function getStaticProps({ params: { page }, locale }) {
   props.page = page
 
   // 处理预览
-  if (siteConfig('POST_LIST_PREVIEW', false, props?.NOTION_CONFIG)) {
+  if (!props.notionOfficial && siteConfig('POST_LIST_PREVIEW', false, props?.NOTION_CONFIG)) {
     for (const i in props.posts) {
       const post = props.posts[i]
       if (post.password && post.password !== '') {

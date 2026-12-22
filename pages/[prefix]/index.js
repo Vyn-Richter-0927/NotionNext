@@ -1,4 +1,6 @@
 import BLOG from '@/blog.config'
+import OfficialArticle from '@/components/houttuynia/OfficialArticle'
+import { officialArticleProps } from '@/lib/notion/official'
 import useNotification from '@/components/Notification'
 import OpenWrite from '@/components/OpenWrite'
 import { siteConfig } from '@/lib/config'
@@ -19,7 +21,7 @@ import { useEffect, useState } from 'react'
  * @param {*} props
  * @returns
  */
-const Slug = props => {
+const LegacySlug = props => {
   const { post } = props
   const router = useRouter()
   const { locale } = useGlobal()
@@ -118,6 +120,7 @@ export async function getStaticProps({ params: { prefix }, locale }) {
   let fullSlug = prefix
   const from = `slug-props-${fullSlug}`
   const props = await getGlobalData({ from, locale })
+  if (props.notionOfficial) return officialArticleProps(props, fullSlug)
   if (siteConfig('PSEUDO_STATIC', false, props.NOTION_CONFIG)) {
     if (!fullSlug.endsWith('.html')) {
       fullSlug += '.html'
@@ -158,4 +161,5 @@ export async function getStaticProps({ params: { prefix }, locale }) {
   }
 }
 
+const Slug = props => props.houttuyniaArticle ? <OfficialArticle {...props.houttuyniaArticle} /> : <LegacySlug {...props} />
 export default Slug
