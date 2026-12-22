@@ -9,9 +9,9 @@ function safeLink (value) {
   } catch { return '' }
 }
 const clean = (v, limit) => typeof v === 'string' ? v.slice(0, limit) : ''
-export function buildLauncherData (pages) {
+export function buildLauncherData (pages, notionUnavailable = false) {
   const list = Array.isArray(pages) ? pages : []
-  const unavailable = !Array.isArray(pages) || list.some(p => p?.id === 1 && p?.slug === 'oops')
+  const unavailable = notionUnavailable || !Array.isArray(pages) || list.some(p => p?.id === 1 && p?.slug === 'oops')
   const publicPages = list.filter(p => p && typeof p.id === 'string' && p.status === 'Published')
   const posts = publicPages.filter(p => p.type === 'Post' && safeLink(p.href) && !p.password).map(p => ({
     title: clean(p.title, 200) || '未命名文章',

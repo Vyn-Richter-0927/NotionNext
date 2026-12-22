@@ -25,7 +25,7 @@ export async function getStaticProps(req) {
   const { locale } = req
   const from = 'index'
   const props = await getGlobalData({ from, locale })
-  const launcherData = buildLauncherData(props.allPages)
+  const launcherData = buildLauncherData(props.allPages, props.notionUnavailable)
   const POST_PREVIEW_LINES = siteConfig(
     'POST_PREVIEW_LINES',
     12,
@@ -63,7 +63,9 @@ export async function getStaticProps(req) {
   // 生成
   generateSitemapXml(props)
   // 检查数据是否需要从algolia删除
-  checkDataFromAlgolia(props)
+  if (process.env.VERCEL_ENV !== 'preview' && !props.notionUnavailable) {
+    checkDataFromAlgolia(props)
+  }
   if (siteConfig('UUID_REDIRECT', false, props?.NOTION_CONFIG)) {
     // 生成重定向 JSON
     generateRedirectJson(props)
