@@ -57,7 +57,7 @@ function Comments({ post }) {
   useEffect(() => {
     if (!valid || !ready) return
     let active = true
-    const timer = setTimeout(() => { if (active) setStatus('error') }, 20000)
+    const timer = setTimeout(() => { if (active) setStatus('service-error') }, 30000)
     setStatus('loading')
     Promise.resolve().then(() => window.twikoo.init({
       envId: backend,
@@ -65,15 +65,15 @@ function Comments({ post }) {
       path: commentPath,
       lang: 'zh-CN',
       onCommentLoaded: () => { if (active) { clearTimeout(timer); setStatus('ready') } }
-    })).catch(() => { if (active) { clearTimeout(timer); setStatus('error') } })
+    })).catch(() => { if (active) { clearTimeout(timer); setStatus('service-error') } })
     return () => { active = false; clearTimeout(timer) }
   }, [backend, valid, ready, commentPath])
   return <section className='lab-comments'>
     <h2>{post.id === 'guestbook' ? '留言' : '评论'}</h2>
     {!valid ? <p role='status'>评论服务正在配置，暂时不能发表评论。</p> : <>
-      <Script src={'https://cdn.jsdelivr.net/npm/twikoo@' + version + '/dist/twikoo.min.js'} strategy='afterInteractive' onReady={() => setReady(true)} onError={() => setStatus('error')} />
+      <Script src={'/houttuynia/vendor/twikoo/' + version + '/twikoo.min.js'} strategy='afterInteractive' onReady={() => setReady(true)} onError={() => setStatus('script-error')} />
       {status === 'loading' && <p role='status'>正在加载评论…</p>}
-      {status === 'error' && <p role='status'>评论加载失败，请稍后<a href={post.id === 'guestbook' ? '/guestbook' : post.href}>刷新页面</a>重试。</p>}
+      {(status === 'script-error' || status === 'service-error') && <p role='status'>{status === 'script-error' ? '评论组件加载失败' : '评论服务连接超时或失败'}，请稍后<a href={post.id === 'guestbook' ? '/guestbook' : post.href}>刷新页面</a>重试。</p>}
       <div id='lab-twikoo' key={commentPath} />
     </>}
   </section>
