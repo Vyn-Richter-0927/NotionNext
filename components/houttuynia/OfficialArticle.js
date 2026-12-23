@@ -43,7 +43,11 @@ function Blocks({ blocks = [] }) {
 }
 // The backend URL is public; database and storage credentials remain server-side.
 function Comments({ post }) {
-  const backend = process.env.NEXT_PUBLIC_HOUTTUYNIA_TWIKOO_URL
+  const configuredBackend = process.env.NEXT_PUBLIC_HOUTTUYNIA_TWIKOO_URL
+  // Migrate the previous Vercel alias to our own domain; keep other configured endpoints intact.
+  const backend = /^https:\/\/houttuynia-comments\.vercel\.app\/?$/i.test(configuredBackend || '')
+    ? 'https://comments.adjudicator.top'
+    : configuredBackend
   const version = process.env.NEXT_PUBLIC_HOUTTUYNIA_TWIKOO_VERSION || '2.0.20'
   const [status, setStatus] = useState('loading')
   const [ready, setReady] = useState(false)
