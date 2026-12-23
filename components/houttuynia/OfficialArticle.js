@@ -1,6 +1,6 @@
 import Head from 'next/head'
-import { useEffect } from 'react'
-import { loadExternalResource } from '@/lib/utils'
+import { useEffect, useState } from 'react'
+import Script from 'next/script'
 
 function Rich({ items = [] }) {
   return items.map((t,i) => {
@@ -41,28 +41,44 @@ function Blocks({ blocks = [] }) {
     }
   })
 }
+// The backend URL is public; database and storage credentials remain server-side.
 function Comments({ post }) {
-  const appId = process.env.NEXT_PUBLIC_COMMENT_CUSDIS_APP_ID
+  const backend = process.env.NEXT_PUBLIC_HOUTTUYNIA_TWIKOO_URL
+  const version = process.env.NEXT_PUBLIC_HOUTTUYNIA_TWIKOO_VERSION || '2.0.20'
+  const [status, setStatus] = useState('loading')
+  const [ready, setReady] = useState(false)
+  const valid = /^https:\/\/[^\s]+$/.test(backend || '') && /^\d+\.\d+\.\d+$/.test(version)
+  // Use the original Notion UUID, not the mutable article slug or hostname.
+  const commentPath = '/houttuynia/comments/' + post.id.toLowerCase().replace(/-/g, '')
   useEffect(() => {
-    if (!appId) return
-    let current = true
-    async function start() {
-      try {
-        await loadExternalResource('https://cusdis.com/js/widget/lang/zh-cn.js', 'js')
-        await loadExternalResource(process.env.NEXT_PUBLIC_COMMENT_CUSDIS_SCRIPT_SRC || '/js/cusdis.es.js', 'js')
-        if (current) window.CUSDIS?.initial()
-      } catch { /* comment service can be retried on reload */ }
-    }
-    start()
-    return () => { current = false }
-  }, [post.id, appId])
-  return <section className='lab-comments'><h2>评论</h2>{appId ? <div key={post.id} id='cusdis_thread' lang='zh-cn' data-host={process.env.NEXT_PUBLIC_COMMENT_CUSDIS_HOST || 'https://cusdis.com'} data-app-id={appId} data-page-id={post.id} data-page-url={'https://www.adjudicator.top' + post.href} data-page-title={post.title} data-theme='light'/> : <p>评论服务尚未配置。</p>}</section>
+    if (!valid || !ready) return
+    let active = true
+    const timer = setTimeout(() => { if (active) setStatus('error') }, 20000)
+    setStatus('loading')
+    Promise.resolve().then(() => window.twikoo.init({
+      envId: backend,
+      el: '#lab-twikoo',
+      path: commentPath,
+      lang: 'zh-CN',
+      onCommentLoaded: () => { if (active) { clearTimeout(timer); setStatus('ready') } }
+    })).catch(() => { if (active) { clearTimeout(timer); setStatus('error') } })
+    return () => { active = false; clearTimeout(timer) }
+  }, [backend, valid, ready, commentPath])
+  return <section className='lab-comments'>
+    <h2>{post.id === 'guestbook' ? '留言' : '评论'}</h2>
+    {!valid ? <p role='status'>评论服务正在配置，暂时不能发表评论。</p> : <>
+      <Script src={'https://cdn.jsdelivr.net/npm/twikoo@' + version + '/dist/twikoo.min.js'} strategy='afterInteractive' onReady={() => setReady(true)} onError={() => setStatus('error')} />
+      {status === 'loading' && <p role='status'>正在加载评论…</p>}
+      {status === 'error' && <p role='status'>评论加载失败，请稍后<a href={post.id === 'guestbook' ? '/guestbook' : post.href}>刷新页面</a>重试。</p>}
+      <div id='lab-twikoo' key={commentPath} />
+    </>}
+  </section>
 }
 export default function OfficialArticle({ post, blocks }) {
   return <div className='lab-article'>
     <Head><title>{post.title} | 鱼腥草研究所</title><meta name='description' content={post.summary}/></Head>
-    <nav><a href='/'>鱼腥草研究所 <span>HOUTTUYNIA LAB</span></a><a href='/#blog'>返回文章 ↗</a></nav>
-    <main><header><p className='lab-date'>{post.publishDay}{post.category ? ' · '+post.category : ''}</p><h1>{post.title}</h1>{post.tags.length > 0 && <p className='lab-tags'>{post.tags.join('　·　')}</p>}</header>
+    <nav><a href='/'>鱼腥草研究所 <span>HOUTTUYNIA LAB</span></a><a href={post.id === 'guestbook' ? '/#board' : '/#blog'}>{post.id === 'guestbook' ? '返回研究所' : '返回文章'} ↗</a></nav>
+    <main><header>{post.publishDay && <p className='lab-date'>{post.publishDay}{post.category ? ' · '+post.category : ''}</p>}<h1>{post.title}</h1>{post.tags.length > 0 && <p className='lab-tags'>{post.tags.join('　·　')}</p>}</header>
     <article><Blocks blocks={blocks}/></article><Comments post={post}/></main>
     <style jsx global>{`
     .lab-article{min-height:100vh;background:#fff;color:#302c34;font-family:YouYuan,"幼圆","Microsoft YaHei",system-ui,sans-serif;font-size:16px}
@@ -82,7 +98,7 @@ export default function OfficialArticle({ post, blocks }) {
     .lab-article pre{background:#f6f3f8;padding:16px;border-radius:8px;overflow:auto;white-space:pre-wrap}
     .lab-article img{max-width:100%;height:auto;border-radius:8px}.lab-article figure{margin:1em 0}.lab-article figcaption{font-size:13px;color:#887b90;text-align:center}
     .lab-article .lab-table{overflow:auto}.lab-article td{border:1px solid #e9e5ee;padding:8px}
-    .lab-article .lab-comments{border-top:1px solid #eae6ef;margin-top:56px;padding-top:28px}
+    .lab-article #lab-twikoo{--tk-color-primary:#77638f;--el-color-primary:#77638f;overflow-wrap:anywhere}.lab-article .lab-comments p[role=status]{color:#86768f;font-size:14px;margin-top:12px}.lab-article .lab-comments{border-top:1px solid #eae6ef;margin-top:56px;padding-top:28px}
     @media(max-width:600px){.lab-article nav{padding:18px 20px;font-size:14px}.lab-article nav span{display:none}.lab-article main{padding-top:36px}}
     `}</style>
   </div>

@@ -207,6 +207,7 @@ const nextConfig = {
           {
             source: '/:path*{/}?',
             headers: [
+              { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
               // 为了博客兼容性，不做过多安全限制
               { key: 'Access-Control-Allow-Credentials', value: 'true' },
               { key: 'Access-Control-Allow-Origin', value: '*' },

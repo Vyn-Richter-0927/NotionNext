@@ -20,7 +20,7 @@ export async function getStaticPaths() {
   if (!BLOG.isProd) {
     return {
       paths: [],
-      fallback: true
+      fallback: process.env.HOUTTUYNIA_NOTION_TOKEN ? 'blocking' : true
     }
   }
 
@@ -41,7 +41,7 @@ export async function getStaticPaths() {
 
   return {
     paths: paths,
-    fallback: true
+    fallback: process.env.HOUTTUYNIA_NOTION_TOKEN ? 'blocking' : true
   }
 }
 

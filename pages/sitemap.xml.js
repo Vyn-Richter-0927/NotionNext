@@ -6,6 +6,8 @@ import { extractLangId, extractLangPrefix } from '@/lib/utils/pageId'
 import { getServerSideSitemap } from 'next-sitemap'
 
 export const getServerSideProps = async ctx => {
+  // Link-sharing mode: do not advertise personal articles in a sitemap.
+  if (process.env.HOUTTUYNIA_NOTION_TOKEN) return getServerSideSitemap(ctx, [])
   let fields = []
   const siteIds = BLOG.NOTION_PAGE_ID.split(',')
 
