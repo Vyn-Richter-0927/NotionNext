@@ -98,7 +98,32 @@ export default function OfficialArticle({ post, blocks }) {
     .lab-article pre{background:#f6f3f8;padding:16px;border-radius:8px;overflow:auto;white-space:pre-wrap}
     .lab-article img{max-width:100%;height:auto;border-radius:8px}.lab-article figure{margin:1em 0}.lab-article figcaption{font-size:13px;color:#887b90;text-align:center}
     .lab-article .lab-table{overflow:auto}.lab-article td{border:1px solid #e9e5ee;padding:8px}
-    .lab-article #lab-twikoo{--tk-color-primary:#77638f;--el-color-primary:#77638f;overflow-wrap:anywhere}.lab-article .lab-comments p[role=status]{color:#86768f;font-size:14px;margin-top:12px}.lab-article .lab-comments{border-top:1px solid #eae6ef;margin-top:56px;padding-top:28px}
+    /* Keep the comment UI consistent with the launcher, without changing stored comments. */
+    .lab-article #lab-twikoo{
+      --tk-color-primary:#77638f;--el-color-primary:#77638f;
+      --el-color-primary-light-3:#9b8bab;--el-color-primary-light-5:#b6a8c2;
+      --el-color-primary-light-7:#d4c9de;--el-color-primary-light-9:#f5f1f7;
+      --el-color-primary-dark-2:#655171;overflow-wrap:anywhere;
+    }
+    .lab-article #lab-twikoo .tk-submit .tk-meta-input{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:8px;width:100%;max-width:100%}
+    .lab-article #lab-twikoo .tk-submit .tk-meta-input .el-input{flex:0 1 250px;width:250px;max-width:100%;min-width:0;margin:0}
+    .lab-article #lab-twikoo .tk-submit .tk-input{width:100%;min-width:0}
+    .lab-article #lab-twikoo .el-input__inner,.lab-article #lab-twikoo .el-textarea__inner,.lab-article #lab-twikoo .el-input__wrapper{border-color:#e4dce9;color:#302c34;background:#fff;font-family:inherit;box-shadow:none}
+    .lab-article #lab-twikoo .el-input__wrapper{box-shadow:0 0 0 1px #e4dce9 inset}
+    .lab-article #lab-twikoo .el-input-group__prepend{background:#f5f1f7;border-color:#e4dce9;color:#655171;box-shadow:none}
+    .lab-article #lab-twikoo .el-input__inner:focus,.lab-article #lab-twikoo .el-textarea__inner:focus{border-color:#a996bd;outline:none}
+    .lab-article #lab-twikoo .el-input__wrapper.is-focus{box-shadow:0 0 0 1px #a996bd inset}
+    .lab-article #lab-twikoo .el-button--primary,.lab-article #lab-twikoo .tk-send{background:#77638f;border-color:#77638f;color:#fff}
+    .lab-article #lab-twikoo .el-button--primary:not(:disabled):not(.is-disabled):hover,.lab-article #lab-twikoo .tk-send:not(:disabled):hover{background:#655171;border-color:#655171;color:#fff}
+    .lab-article #lab-twikoo .el-button--primary:is(:disabled,.is-disabled),.lab-article #lab-twikoo .tk-send:disabled{background:#e4dce9;border-color:#e4dce9;color:#756582;cursor:not-allowed}
+    .lab-article #lab-twikoo .el-button--default,.lab-article #lab-twikoo .tk-preview,.lab-article #lab-twikoo .tk-cancel{background:#fff;color:#77638f;border-color:#e4dce9}
+    .lab-article #lab-twikoo .el-button--default:not(:disabled):hover{background:#f5f1f7;border-color:#b6a8c2;color:#655171}
+    .lab-article #lab-twikoo .tk-icon,.lab-article #lab-twikoo .tk-action-icon,.lab-article #lab-twikoo .tk-action-count,.lab-article #lab-twikoo .tk-nick,.lab-article #lab-twikoo .tk-ruser{color:#77638f}
+    .lab-article #lab-twikoo .tk-action-icon svg,.lab-article #lab-twikoo .tk-icon svg{fill:currentColor}
+    .lab-article #lab-twikoo .tk-action-icon:hover,.lab-article #lab-twikoo .tk-action-icon-solid{color:#655171}
+    .lab-article #lab-twikoo .tk-content a{color:#77638f}
+    .lab-article #lab-twikoo .tk-send:focus-visible,.lab-article #lab-twikoo .el-button:focus-visible{outline:2px solid #77638f;outline-offset:2px}
+    @media(max-width:600px){.lab-article #lab-twikoo .tk-submit .tk-meta-input .el-input{flex-basis:210px;width:210px;max-width:100%}}.lab-article .lab-comments p[role=status]{color:#86768f;font-size:14px;margin-top:12px}.lab-article .lab-comments{border-top:1px solid #eae6ef;margin-top:56px;padding-top:28px}
     @media(max-width:600px){.lab-article nav{padding:18px 20px;font-size:14px}.lab-article nav span{display:none}.lab-article main{padding-top:36px}}
     `}</style>
   </div>
