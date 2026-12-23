@@ -105,8 +105,22 @@ export default function OfficialArticle({ post, blocks }) {
       --el-color-primary-light-7:#d4c9de;--el-color-primary-light-9:#f5f1f7;
       --el-color-primary-dark-2:#655171;overflow-wrap:anywhere;
     }
-    .lab-article #lab-twikoo .tk-submit .tk-meta-input{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:8px;width:100%;max-width:100%}
-    .lab-article #lab-twikoo .tk-submit .tk-meta-input .el-input{flex:0 1 250px;width:250px;max-width:100%;min-width:0;margin:0}
+    /* Twikoo metadata can sit outside .tk-submit and may use an inline width. */
+    .lab-article #lab-twikoo .tk-meta-input{
+      display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;
+      align-items:center!important;align-self:flex-start!important;gap:8px;
+      width:100%!important;max-width:250px!important;min-width:0!important;flex-grow:0!important;
+    }
+    .lab-article #lab-twikoo .tk-meta-input .el-input,
+    .lab-article #lab-twikoo .tk-meta-input.el-input,
+    .lab-article #lab-twikoo .tk-meta-input .el-input-group{
+      flex:0 1 250px!important;width:100%!important;max-width:250px!important;min-width:0!important;margin:0!important;
+    }
+    .lab-article #lab-twikoo .tk-meta-input .el-input-group__prepend{white-space:nowrap}
+    .lab-article #lab-twikoo .tk-row.actions .tk-preview,
+    .lab-article #lab-twikoo .tk-preview,
+    .lab-article #lab-twikoo .__markdown,
+    .lab-article #lab-twikoo .tk-row.actions a[href*="markdown" i]{display:none!important}
     .lab-article #lab-twikoo .tk-submit .tk-input{width:100%;min-width:0}
     .lab-article #lab-twikoo .el-input__inner,.lab-article #lab-twikoo .el-textarea__inner,.lab-article #lab-twikoo .el-input__wrapper{border-color:#e4dce9;color:#302c34;background:#fff;font-family:inherit;box-shadow:none}
     .lab-article #lab-twikoo .el-input__wrapper{box-shadow:0 0 0 1px #e4dce9 inset}
@@ -123,7 +137,7 @@ export default function OfficialArticle({ post, blocks }) {
     .lab-article #lab-twikoo .tk-action-icon:hover,.lab-article #lab-twikoo .tk-action-icon-solid{color:#655171}
     .lab-article #lab-twikoo .tk-content a{color:#77638f}
     .lab-article #lab-twikoo .tk-send:focus-visible,.lab-article #lab-twikoo .el-button:focus-visible{outline:2px solid #77638f;outline-offset:2px}
-    @media(max-width:600px){.lab-article #lab-twikoo .tk-submit .tk-meta-input .el-input{flex-basis:210px;width:210px;max-width:100%}}.lab-article .lab-comments p[role=status]{color:#86768f;font-size:14px;margin-top:12px}.lab-article .lab-comments{border-top:1px solid #eae6ef;margin-top:56px;padding-top:28px}
+    @media(max-width:600px){.lab-article #lab-twikoo .tk-meta-input{max-width:min(210px,100%)!important}.lab-article #lab-twikoo .tk-meta-input .el-input{max-width:100%!important}}.lab-article .lab-comments p[role=status]{color:#86768f;font-size:14px;margin-top:12px}.lab-article .lab-comments{border-top:1px solid #eae6ef;margin-top:56px;padding-top:28px}
     @media(max-width:600px){.lab-article nav{padding:18px 20px;font-size:14px}.lab-article nav span{display:none}.lab-article main{padding-top:36px}}
     `}</style>
   </div>
