@@ -1,7 +1,7 @@
 import Head from 'next/head'
 import { useEffect, useRef } from 'react'
 
-const routePattern = /^#(?:home|blog|tools|games|life|gallery|board|farm)$/
+const routePattern = /^#(?:home|overview|blog|tools|games|life|gallery|board|farm)$/
 
 export default function Launcher ({ launcherData }) {
   const frame = useRef(null)
@@ -52,3 +52,4 @@ export default function Launcher ({ launcherData }) {
     </>
   )
 }
+
