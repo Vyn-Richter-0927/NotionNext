@@ -144,7 +144,7 @@ dialog:not([open]){display:none!important}
 
 /* A light, descending cascade; only actual route entry starts it. */
 @keyframes lab-land{
-  from{opacity:0;transform:translateY(-19px) scale(.985)}
+  from{opacity:0;transform:translateY(-38px) scale(.975)}
   to{opacity:1;transform:translateY(0) scale(1)}
 }
 .launch-entering .launch-top,
@@ -157,25 +157,46 @@ dialog:not([open]){display:none!important}
 .overview-entering .overview-intro,
 .overview-entering .overview-updates,
 .overview-entering .module-card{
-  animation:lab-land .52s cubic-bezier(.2,.78,.25,1) backwards;
+  animation:lab-land .92s cubic-bezier(.18,.72,.22,1) backwards;
   animation-delay:var(--land-delay,0ms);
 }
 .launch-entering .launch-top{--land-delay:0ms}
-.launch-entering .hero-copy .english{--land-delay:65ms}
-.launch-entering .hero-copy h1{--land-delay:115ms}
-.launch-entering .launch-hero .visual{--land-delay:165ms}
-.launch-entering .hero-copy .slogan{--land-delay:215ms}
-.launch-entering .hero-buttons{--land-delay:265ms}
-.launch-entering .launch-bottom{--land-delay:300ms}
+.launch-entering .hero-copy .english{--land-delay:117ms}
+.launch-entering .hero-copy h1{--land-delay:207ms}
+.launch-entering .launch-hero .visual{--land-delay:297ms}
+.launch-entering .hero-copy .slogan{--land-delay:387ms}
+.launch-entering .hero-buttons{--land-delay:477ms}
+.launch-entering .launch-bottom{--land-delay:540ms}
 .launch-entering .hero-art{animation:none}
-.overview-entering .overview-updates{--land-delay:65ms}
-.overview-entering .module-card:nth-child(1){--land-delay:125ms}
-.overview-entering .module-card:nth-child(2){--land-delay:175ms}
-.overview-entering .module-card:nth-child(3){--land-delay:225ms}
-.overview-entering .module-card:nth-child(4){--land-delay:275ms}
-.overview-entering .module-card:nth-child(5){--land-delay:325ms}
+.overview-entering .overview-updates{--land-delay:117ms}
+.overview-entering .module-card:nth-child(1){--land-delay:225ms}
+.overview-entering .module-card:nth-child(2){--land-delay:315ms}
+.overview-entering .module-card:nth-child(3){--land-delay:405ms}
+.overview-entering .module-card:nth-child(4){--land-delay:495ms}
+.overview-entering .module-card:nth-child(5){--land-delay:585ms}
 @media(max-width:760px){
-  .launch-entering .launch-hero .visual{--land-delay:45ms}
-  .launch-entering .hero-copy .english{--land-delay:120ms}
-  .launch-entering .hero-copy h1{--land-delay:170ms}
+  .launch-entering .launch-hero .visual{--land-delay:81ms}
+  .launch-entering .hero-copy .english{--land-delay:216ms}
+  .launch-entering .hero-copy h1{--land-delay:306ms}
 }
+
+
+/* Aligned, consistent navigation icon canvas on every platform. */
+.rail .nav-item .icon{display:grid;place-items:center;width:25px;height:25px;flex:none;line-height:1}
+.rail .nav-item .icon svg{display:block;width:24px;height:24px}
+@media(max-width:760px){.rail .nav-item{gap:4px}.rail .nav-item .icon{width:25px;height:25px}}
+/* Show the album shell immediately rather than a blank screen. */
+.album-skeleton{pointer-events:none;min-height:150px;border:1px solid #e9e1ec;border-radius:15px;overflow:hidden;background:#faf8fc}
+.album-skeleton .album-cover{background:#eee8f2;animation:album-pulse 1.4s ease-in-out infinite alternate}
+.album-skeleton .sk-line{height:11px;border-radius:7px;background:#e8e1ec;margin:13px 16px;width:57%}
+.album-skeleton .sk-line.short{width:34%;margin-top:0}
+@keyframes album-pulse{from{opacity:.7}to{opacity:1}}
+.album-cover,.photo-card{background:#f3eef5}
+.album-cover img,.photo-card img{background:#f3eef5}
+.photo-card{aspect-ratio:1;position:relative}
+.photo-card img{height:100%;width:100%;object-fit:cover}
+.album-lightbox{position:relative;min-height:190px}
+.album-lightbox .album-photo-pending{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#fffE;padding:7px 12px;border-radius:12px;white-space:nowrap;font-size:12px;color:var(--deep)}
+.album-lightbox .album-preview{opacity:.86}
+
+.album-lightbox canvas.album-preview{display:block;width:100%;height:auto;max-height:48dvh;object-fit:contain}

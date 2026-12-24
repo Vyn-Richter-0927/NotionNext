@@ -29,6 +29,11 @@ globalThis.fetch=async (url,opt)=>{
  }
  if(path.startsWith('/rest/v1/')){
   const t=path.split('/').at(-1), rows={ht_albums:albums,ht_members:members,ht_photos:photos}[t];assert.ok(rows,t)
+  if(method==='GET'&&t==='ht_albums'&&u.searchParams.get('select')?.includes('ht_photos!inner')){
+    const aid=eq(u,'id'),device=eq(u,'ht_members.device_id'),pid=eq(u,'ht_photos.id')
+    const a=albums.find(a=>a.id===aid),ms=members.filter(m=>m.album_id===aid&&m.device_id===device),ps=photos.filter(p=>p.album_id===aid&&p.id===pid&&p.status==='ready')
+    return json(a&&ms.length&&ps.length?[{id:a.id,deleting:a.deleting,ht_members:ms,ht_photos:ps}]:[])
+  }
   if(method==='GET')return json(rows.filter(r=>match(u,r)))
   if(method==='PATCH'){const selected=rows.filter(r=>match(u,r));selected.forEach(r=>Object.assign(r,body));return json(selected)}
   if(method==='DELETE'){
@@ -85,7 +90,7 @@ test('private invite flow, role checks, image normalization and revocation',asyn
  const detail=await owner.call('detail',{albumId:aid});assert.equal(detail.data.photos[0].caption,'memo');assert.equal(detail.data.photos[0].editable,true);assert.ok(!('uploader_id' in detail.data.photos[0]))
  const img=(await friend.call('photo',{albumId:aid,photoId:pid})).data.url
  assert.match(img,/^\/api\/houttuynia\/albums\?/)
- assert.match(detail.data.photos[0].thumb,/^\/api\/houttuynia\/albums\?/)
+ assert.match(detail.data.photos[0].thumb,/^\/api\/houttuynia\/albums\?/);assert.equal(detail.data.photos[0].full,img);assert.equal((await outsider.image(detail.data.photos[0].thumb)).status,404)
  assert.equal((await outsider.image(img)).status,404)
  assert.equal((await friend.image(img,'cross-site')).status,403)
  const read=await friend.image(img);assert.equal(read.status,200);assert.equal(read.headers['Content-Type'],'image/jpeg');assert.ok(Buffer.isBuffer(read.data))

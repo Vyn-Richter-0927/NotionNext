@@ -4,7 +4,16 @@ const original=['人一到期末周就什么都想干~'];let slogans=[...origina
 try{let s=JSON.parse(localStorage.getItem('houttuynia-slogans-v1'));if(s&&Array.isArray(s.slogans)&&s.slogans.length){slogans=s.slogans.filter(x=>typeof x==='string'&&x.trim()).slice(0,30);if(!slogans.length)slogans=[...original];current=Math.min(Math.max(Number(s.current)||0,0),slogans.length-1)}}catch{}
 function save(){try{localStorage.setItem('houttuynia-slogans-v1',JSON.stringify({slogans,current}))}catch{}}
 function esc(s){return String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))}
-function nav(){const active=(location.hash==='#blog'?'life':location.hash.slice(1))||'overview';$('#nav').innerHTML=sections.map(([id,sym,label])=>'<a class="nav-item '+(active===id||(id==='games'&&active==='farm')?'active':'')+'" href="#'+id+'"><span class="icon" aria-hidden="true">'+sym+'</span><span>'+label+'</span></a>').join('')}
+const navPaths={
+ overview:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ games:'<path d="M7 7h10a4 4 0 0 1 3.9 3.2l1 5.7a2.3 2.3 0 0 1-4 2l-3-3H9l-3 3a2.3 2.3 0 0 1-4-2l1-5.7A4 4 0 0 1 7 7z"/><path d="M7.5 10v5m-2.5-2.5h5m5.5-1h.01m3 2h.01"/>',
+ gallery:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/>',
+ tools:'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="M8 6V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M3 12h18m-11 0v2h4v-2"/>',
+ life:'<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18m3-12h5m-5 4h5m-5 4h3"/>',
+ board:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.4-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 11.5h.01m4 0h.01m4 0h.01"/>'
+};
+function navIcon(id){return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+navPaths[id]+'</svg>'}
+function nav(){const active=(location.hash==='#blog'?'life':location.hash.slice(1))||'overview';$('#nav').innerHTML=sections.map(([id,sym,label])=>'<a class="nav-item '+(active===id||(id==='games'&&active==='farm')?'active':'')+'" href="#'+id+'"><span class="icon" aria-hidden="true">'+navIcon(id)+'</span><span>'+label+'</span></a>').join('')}
 function quick(id,sym,label,desc=''){return '<a class="quick-card" href="#'+id+'"><span class="quick-icon" aria-hidden="true">'+sym+'</span><span><b>'+label+'</b>'+(desc?'<small>'+desc+'</small>':'')+'</span></a>'}
 let labData={posts:[],board:'',unavailable:false}, dataReceived=false;
 let siteConfigured=false,siteNotices=[];
@@ -142,5 +151,6 @@ async function loadSiteConfig(){
  }catch{}
 }
 loadSiteConfig();
+
 
 
