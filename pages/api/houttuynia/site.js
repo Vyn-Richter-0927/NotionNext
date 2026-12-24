@@ -16,9 +16,10 @@ export function normalizeConfig(value) {
   const images = Array.isArray(c.images) ? c.images.map(httpsUrl).filter(Boolean).slice(0,8) : []
   const notices = Array.isArray(c.notices) ? c.notices.slice(0,20).map(n=>({
     title:text(n?.title,80), body:text(n?.body,300), date:/^\d{4}-\d{2}-\d{2}$/.test(n?.date||'')?n.date:'',
-    pinned:n?.pinned===true, href:httpsUrl(n?.href)
+    pinned:n?.pinned===true, published:n?.published!==false, href:httpsUrl(n?.href)
   })).filter(n=>n.title) : []
-  return { slogans:slogans.length?slogans:defaultConfig().slogans,images,notices }
+  const modules=Object.fromEntries(['games','gallery','tools','life','board'].map(k=>[k,c.modules?.[k]!==false]));
+  return { slogans:slogans.length?slogans:defaultConfig().slogans,images,notices,modules }
 }
 async function notion(id, method='GET', body) {
   const res = await fetch('https://api.notion.com/v1/blocks/'+id, {
@@ -45,7 +46,7 @@ export default async function handler(req,res) {
   const configured=!!process.env.HOUTTUYNIA_NOTION_TOKEN&&idPattern.test(id)
   if (req.method==='GET') {
     if (!configured) return res.status(200).json({configured:false})
-    try { const {config}=await read(id); return res.status(200).json({configured:true,config}) } catch { return res.status(503).json({error:'暂时无法读取网站配置'}) }
+    try { const {config}=await read(id); return res.status(200).json({configured:true,config:{...config,notices:config.notices.filter(n=>n.published!==false)}}) } catch { return res.status(503).json({error:'暂时无法读取网站配置'}) }
   }
   if (req.method!=='POST') {res.setHeader('Allow','GET, POST');return res.status(405).end()}
   const key=process.env.HOUTTUYNIA_ADMIN_KEY||''
@@ -61,7 +62,7 @@ export default async function handler(req,res) {
     if(req.body?.action==='read')return res.status(200).json(existing)
     if(req.body?.action!=='save')return res.status(400).json({error:'无效操作'})
     if(req.body.revision!==existing.revision)return res.status(409).json({error:'配置已被修改，请重新登录并加载最新内容'})
-    const next=normalizeConfig(req.body.config)
+    const next=normalizeConfig({...existing.config,...req.body.config})
     const serialized=JSON.stringify(next,null,2)
     if(serialized.length>45000)return res.status(400).json({error:'配置超过长度限制'})
     const chars=Array.from(serialized),rich_text=[]
@@ -70,3 +71,4 @@ export default async function handler(req,res) {
     return res.status(200).json(await read(id))
   } catch {return res.status(503).json({error:'无法读取或保存 Notion 配置，请检查专用代码块和集成权限'})}
 }
+

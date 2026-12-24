@@ -200,3 +200,6 @@ dialog:not([open]){display:none!important}
 .album-lightbox .album-preview{opacity:.86}
 
 .album-lightbox canvas.album-preview{display:block;width:100%;height:auto;max-height:48dvh;object-fit:contain}
+
+
+@media(max-width:760px){.rail nav{grid-template-columns:repeat(var(--nav-count,6),minmax(0,1fr))}}

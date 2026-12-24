@@ -55,9 +55,9 @@ function client(){
   await handle({method:'GET',headers:{host:'localhost:4000',cookie,'sec-fetch-site':site},query},{setHeader:(k,v)=>headers[k]=v,status(n){status=n;return this},json(v){data=v;return this},send(v){data=v;return this}})
   assert.match(headers['Cache-Control'],/no-store/)
   return {status,data,headers}
- },async call(action,fields={},origin='http://localhost:4000'){
+ },async call(action,fields={},origin='http://localhost:4000',auth=''){
   let status,data,headers={}
-  const req={method:'POST',headers:{host:'localhost:4000',origin,cookie,'sec-fetch-site':'same-origin'},body:{action,...fields},socket:{remoteAddress:'127.0.0.1'}}
+  const req={method:'POST',headers:{host:'localhost:4000',origin,cookie,'sec-fetch-site':'same-origin',authorization:auth},body:{action,...fields},socket:{remoteAddress:'127.0.0.1'}}
   const res={setHeader:(k,v)=>headers[k]=v,status(n){status=n;return this},json(v){data=v;return this}}
   await handle(req,res)
   if(headers['Set-Cookie'])cookie=headers['Set-Cookie'].split(';')[0]
@@ -109,3 +109,5 @@ test('JPEG metadata removes APP1, rejects invalid and over-limit size',()=>{
  assert.throws(()=>internals.jpeg('abc',100,600))
  assert.throws(()=>internals.jpeg(jpeg.toString('base64'),4,600))
 })
+
+test('admin create uses site key but never grants access on other devices',async()=>{process.env.HOUTTUYNIA_ADMIN_KEY='mock-site-admin-key-01234567890123456789';const a=client(),outside=client();assert.equal((await a.call('admin-create',{name:'test'})).status,403);assert.equal((await a.call('admin-create',{name:'test'},'http://localhost:4000','Bearer wrong')).status,403);const c=await a.call('admin-create',{name:'test'},'http://localhost:4000','Bearer '+process.env.HOUTTUYNIA_ADMIN_KEY);assert.equal(c.status,200);assert.ok(c.data.code);assert.equal((await outside.call('detail',{albumId:c.data.id})).status,404);assert.equal((await a.call('detail',{albumId:c.data.id})).data.album.role,'owner')})

@@ -1,36 +1,84 @@
-const $=s=>document.querySelector(s)
-let secret='',revision='',notices=[],busy=false
-const message=s=>$('#status').textContent=s
-const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-async function request(action,extra={}) {
- const res=await fetch('/api/houttuynia/site',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify({action,...extra}),cache:'no-store',credentials:'same-origin'})
- let data;try{data=await res.json()}catch{throw Error('服务暂时不可用，请稍后重试')}
- if(!res.ok)throw Error(data.error||'请求失败')
- return data
+
+const $=s=>document.querySelector(s),escapeHTML=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),E=escapeHTML;
+const paths={home:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/>',article:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',notice:'<path d="M4 11v4h4l10 4V7l-10 4H4zm4 4 2 6h3l-2-5"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 5 5 3-3 4 4"/>',tools:'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="M8 6V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M3 12h18m-11 0v2h4v-2"/>',board:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.4-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 11.5h.01m4 0h.01m4 0h.01"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="m9 3-1 3-3 1-2 4 2 2v4l4 3 3-1 3 1 4-3v-4l2-2-2-4-3-1-1-3z"/>',leaf:'<path d="M12 20V9m0 6C6 15 3 12 3 7c5 0 9 3 9 8zm0-2c0-5 4-9 9-9 0 5-4 9-9 9z"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+const icon=k=>'<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[k]+'</svg></span>';
+const sections=[['home','home','管理总览'],['articles','article','文章管理'],['notices','notice','公告管理'],['appearance','settings','首页外观'],['albums','image','共享相册'],['tools','tools','工具与功能'],['comments','board','留言与评论']];
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}),id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let secret='',revision='',site=null,articles=[],albums=[],categories=[],tags=[],view='home',editing=null,dirty=false,busy=false,articleError='',albumError='',toastTimer
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.add('hidden'),4500)}
+const btn=(action,txt,cls='primary',extra='')=>'<button class="'+cls+'" data-action="'+action+'" '+extra+'>'+E(txt)+'</button>'
+const title=(head,desc='',button='')=>'<div class="title-row"><div><h1>'+E(head)+'</h1>'+(desc?'<p class="muted">'+E(desc)+'</p>':'')+'</div>'+button+'</div>'
+const status=s=>'<span class="status '+E(s)+'">'+({draft:'草稿',published:'已发布',archived:'未发布'}[s]||E(s))+'</span>'
+async function api(path,action,fields={}){
+ const res=await fetch('/api/houttuynia/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify({action,...fields})})
+ let d;try{d=await res.json()}catch{throw Error('服务暂时不可用，请重试。')}
+ if(!res.ok)throw Error(d.error||'操作失败。')
+ return d
 }
+function loadSite(d){revision=d.revision;site=d.config;site.modules=site.modules||{};site.notices=site.notices.map(n=>({...n,published:n.published!==false}))}
+async function loadArticles(){try{const d=await api('articles','list');articles=d.articles;categories=d.categories;tags=d.tags;articleError=''}catch(e){articleError=e.message}}
+async function loadAlbums(){try{const d=await api('albums','list');albums=(d.albums||[]).filter(a=>a.role==='owner');albumError='';}catch(e){albumError=e.message}}
+function setBusy(v){busy=v;$('#appShell').inert=v;$('#loginForm button').disabled=v}
 function render(){
- $('#notices').innerHTML=notices.length?notices.map((n,i)=>'<div class="notice" data-index="'+i+'"><div class="row"><div><label>标题<input data-field="title" maxlength="80" value="'+esc(n.title)+'" required></label></div><div><label>日期<input data-field="date" type="date" value="'+esc(n.date)+'"></label></div></div><label>简短内容<textarea data-field="body" maxlength="300" rows="2">'+esc(n.body)+'</textarea></label><label>详情链接（可不填）<input maxlength="1500" data-field="href" value="'+esc(n.href)+'" placeholder="HTTPS 或 /article/…"></label><div class="toolbar"><label class="check"><input type="checkbox" data-field="pinned" '+(n.pinned?'checked':'')+'>置顶</label><button type="button" class="delete" data-remove="'+i+'">删除</button></div></div>').join(''):'<p class="hint">暂时没有公告。</p>'
- $('#add').disabled=notices.length>=20
+ if(!site)return
+ $('#logo').innerHTML=icon('leaf');$('#nav').innerHTML=sections.map(a=>'<button data-go="'+a[0]+'" class="'+(view===a[0]||view==='edit'&&a[0]==='articles'?'active':'')+'">'+icon(a[1])+E(a[2])+'</button>').join('')
+ $('#mobileNav').innerHTML=sections.map(a=>'<option value="'+a[0]+'" '+(view===a[0]||view==='edit'&&a[0]==='articles'?'selected':'')+'>'+E(a[2])+'</option>').join('')
+ $('#bread').textContent=sections.find(a=>a[0]===view)?.[2]||'文章编辑'
+ $('#main').innerHTML=({home:dashboard,articles:articleList,edit:editor,notices:noticeList,appearance:appearance,albums:albumList,tools:tools,comments:comments}[view]||dashboard)()
 }
-function load(data){revision=data.revision;$('#slogans').value=data.config.slogans.join('\n');$('#images').value=data.config.images.join('\n');notices=data.config.notices;render()}
-function setBusy(value){busy=value;$('#save').disabled=value;$('#logout').disabled=value;$('#login-form button').disabled=value}
-$('#login-form').addEventListener('submit',async e=>{
- e.preventDefault();if(busy)return;secret=$('#key').value;setBusy(true);message('正在验证…')
- try{load(await request('read'));$('#key').value='';$('#login').hidden=true;$('#editor').hidden=false;message('已登录。')}catch(err){secret='';message(err.message)}finally{setBusy(false)}
+async function go(next){
+ if(busy)return;if(view==='edit'&&dirty&&!confirm('有未保存的修改，确定离开？')){ $('#mobileNav').value='articles';return}
+ editing=null;dirty=false;view=next;render();window.scrollTo(0,0)
+ if(next==='articles'||next==='albums'){setBusy(true);try{if(next==='articles')await loadArticles();else await loadAlbums();render()}finally{setBusy(false)}}
+}
+function dashboard(){
+ const stats=[['article',articles.filter(a=>a.status==='published').length,'已发布文章'],['notice',site.notices.filter(n=>n.published).length,'已发布公告'],['image',albums.length,'我管理的相册']]
+ return title('管理总览','统一管理研究所的内容、外观与功能。',btn('newArticle','＋ 写文章'))+'<div class="grid">'+stats.map((s,i)=>'<div class="panel stat"><div class="stat-icon">'+icon(s[0])+'</div><strong>'+((i===0&&articleError||i===2&&albumError)?'—':s[1])+'</strong><span>'+s[2]+'</span></div>').join('')+'</div><div class="dash-cols"><section class="panel"><div class="panel-head"><h2>最近文章</h2>'+btn('articles','全部文章 ›','textbtn')+'</div>'+(articleError?'<p class="muted">'+E(articleError)+'</p>':articles.slice(0,5).map(a=>'<div class="list-row"><div class="grow"><b>'+E(a.title)+'</b><small>'+E(a.date)+' · '+E(a.category)+'</small></div>'+status(a.status)+btn('editArticle','编辑','textbtn','data-id="'+E(a.id)+'"')+'</div>').join('')||'<p class="muted">暂无文章。</p>')+'</section><section class="panel"><h2 style="margin-bottom:16px">快捷操作</h2><div class="quick-grid">'+[['newArticle','article','写文章','草稿或发布'],['newNotice','notice','发公告','公告栏与置顶'],['appearance','settings','首页外观','标语、主视觉'],['albums','image','管理相册','我的相册'],['tools','tools','功能入口','显示设置'],['comments','board','留言管理','原评论后台']].map(a=>'<button class="quick" data-action="'+a[0]+'">'+icon(a[1])+'<span><b>'+a[2]+'</b><small>'+a[3]+'</small></span></button>').join('')+'</div></section></div><div class="callout" style="margin-top:18px">统一登录仅用于本站后台和新建相册。访客的账本、他人相册及评论系统的密码不会收集或显示。</div>'
+}
+function articleList(){return title('文章管理','写文章、保存草稿、发布和下架。',btn('newArticle','＋ 新建文章'))+'<section class="panel">'+(articleError?'<p class="muted">'+E(articleError)+'</p>':articles.length?'<div class="table-wrap"><table class="table"><thead><tr><th>文章标题</th><th>分类</th><th>状态</th><th>日期</th><th>操作</th></tr></thead><tbody>'+articles.map(a=>'<tr><td><b>'+E(a.title)+'</b>'+(a.protected?'<small> 受密码保护</small>':'')+'</td><td>'+E(a.category)+'</td><td>'+status(a.status)+'</td><td>'+E(a.date)+'</td><td>'+ (a.protected?'<a class="textbtn" href="'+E(a.url)+'" target="_blank" rel="noopener noreferrer">Notion</a>':btn('editArticle','编辑','textbtn','data-id="'+E(a.id)+'"'))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">暂无文章。</p>')+'</section>'}
+function blocksMarkup(){return editing.blocks.map((b,i)=>'<div class="block block-'+E(b.type)+'"><div class="grow">'+(b.type==='image'?'<label>图片链接（HTTPS）</label>':'')+'<textarea data-block="'+i+'" maxlength="1800" rows="'+(b.type==='p'?3:1)+'" placeholder="'+({p:'正文',h2:'小标题',list:'列表项',image:'图片链接'}[b.type])+'">'+E(b.text)+'</textarea></div><button class="block-remove" data-action="removeBlock" data-index="'+i+'" '+(b.id?'disabled title="原有段落不可直接删除"':'title="删除新段落"')+'>×</button></div>').join('')}
+function editor(){
+ const a=editing,actions='<div class="actions mobile-editor-actions">'+btn('articles','返回','secondary')+btn('preview','预览','secondary')+(a.status==='published'?btn('savePublished','更新文章'):btn('saveDraft','保存草稿','secondary')+btn('savePublished','发布文章'))+'</div>'
+ return title('文章编辑','原有复杂排版不会被覆盖。',actions)+'<div class="editor-grid"><section class="panel"><input class="editor-title" data-article="title" maxlength="180" placeholder="输入文章标题" value="'+E(a.title)+'">'+(a.editableBody===false?'<div class="callout">此文章包含复杂 Notion 排版，后台仅允许修改文章设置或下架。<a href="'+E(a.url)+'" target="_blank" rel="noopener noreferrer">在 Notion 编辑正文</a></div>':'<div class="editbar">'+[['p','＋ 正文'],['h2','＋ 标题'],['list','＋ 列表'],['image','＋ 图片链接']].map(x=>'<button data-action="addBlock" data-type="'+x[0]+'">'+x[1]+'</button>').join('')+'</div><div id="blocks">'+blocksMarkup()+'</div>')+'</section><section class="panel stack"><div class="row between"><h2>文章设置</h2>'+status(a.status)+'</div><div><label>分类</label><select data-article="category"><option value="">无分类</option>'+[...new Set([...categories,a.category].filter(Boolean))].map(x=>'<option '+(x===a.category?'selected':'')+'>'+E(x)+'</option>').join('')+'</select></div><div><label>标签（已有标签以逗号分隔）</label><input data-article="tags" value="'+E(a.tags)+'" placeholder="可用：'+E(tags.join('、'))+'"></div><div><label>发布日期</label><input data-article="date" type="date" value="'+E(a.date)+'"></div><div><label>摘要</label><textarea data-article="summary" maxlength="300" rows="3">'+E(a.summary)+'</textarea></div>'+(a.status==='published'?btn('unpublish','下架为草稿','danger'):'')+'</section></div>'
+}
+async function openArticle(id){
+ if(busy)return;setBusy(true)
+ try{if(id){editing=(await api('articles','read',{id})).article}else{if(articleError)throw Error(articleError);editing={id:'',title:'',status:'draft',category:'',tags:'',summary:'',date:today(),editableBody:true,blocks:[{type:'p',text:''}]}}
+ view='edit';dirty=false;render()
+ }catch(e){toast(e.message)}finally{setBusy(false)}
+}
+function showModal(head,body){const d=$('#modal');d.innerHTML='<div class="panel-head"><h2>'+E(head)+'</h2><button class="close" data-action="close" aria-label="关闭">×</button></div>'+body;if(!d.open)d.showModal()}
+function preview(){const a=editing;showModal('文章预览','<div class="article-view"><h1>'+E(a.title||'未命名文章')+'</h1><p class="muted">'+E(a.date)+' · '+E(a.category)+'</p>'+(a.editableBody===false?'<p>复杂正文请在 Notion 预览。</p>':a.blocks.map(b=>b.type==='h2'?'<h2>'+E(b.text)+'</h2>':b.type==='list'?'<ul><li>'+E(b.text)+'</li></ul>':b.type==='image'?'<div class="image-placeholder">图片链接：'+E(b.text)+'</div>':'<p>'+E(b.text)+'</p>').join(''))+'</div>')}
+async function saveArticle(s){
+ if(!editing.title.trim())return toast('请填写文章标题。')
+ if(s==='published'&&!confirm('确认发布或更新这篇文章？'))return
+ if(s==='draft'&&editing.status==='published'&&!confirm('确认下架？文章将从公开列表中移除。'))return
+ setBusy(true);try{await api('articles','save',{status:s,article:{...editing,metadataOnly:editing.editableBody===false}});dirty=false;view='articles';await loadArticles();render();toast(s==='published'?'已保存并发布。公开页面可能需稍候刷新。':'已保存草稿。')}catch(e){toast(e.message)}finally{setBusy(false)}
+}
+function noticeList(){return title('公告管理','置顶、草稿、发布与下架。',btn('newNotice','＋ 新建公告'))+'<section class="panel">'+(site.notices.map((n,i)=>'<div class="notice-card"><div class="grow"><div class="row"><h3>'+E(n.title)+'</h3>'+(n.pinned?'<span class="status">置顶</span>':'')+status(n.published?'published':'draft')+'</div><p class="muted">'+E(n.body)+'</p><small>'+E(n.date)+'</small></div><div class="actions">'+btn('editNotice','编辑','secondary','data-index="'+i+'"')+btn('toggleNotice',n.published?'下架':'发布','secondary','data-index="'+i+'"')+'</div></div>').join('')||'<p class="empty">暂无公告。</p>')+'</section>'}
+function openNotice(i){const n=site.notices[i]||{title:'',body:'',date:today(),pinned:false,published:false,href:''};showModal(i>=0?'编辑公告':'新建公告','<form id="noticeForm" data-index="'+i+'"><div class="field"><label>公告标题</label><input name="title" required maxlength="80" value="'+E(n.title)+'"></div><div class="field"><label>公告正文</label><textarea name="body" maxlength="300" rows="3">'+E(n.body)+'</textarea></div><div class="field"><label>日期</label><input name="date" type="date" value="'+E(n.date)+'"></div><div class="field"><label>详情链接</label><input name="href" value="'+E(n.href)+'"></div><div class="field"><label><input name="pinned" type="checkbox" '+(n.pinned?'checked':'')+'> 置顶公告</label></div><div class="actions"><button class="secondary" type="submit" value="draft">保存草稿</button><button class="primary" type="submit" value="published">发布</button>'+(i>=0?btn('deleteNotice','删除','danger','data-index="'+i+'"'):'')+'</div></form>')}
+async function saveSite(next){setBusy(true);try{loadSite(await api('site','save',{revision,config:next}));$('#modal').close();render();toast('已保存。')}catch(e){toast(e.message)}finally{setBusy(false)}}
+function appearance(){return title('首页外观','标语与主视觉图片。',btn('saveAppearance','保存并发布'))+'<div class="stack"><section class="panel"><h2 style="margin-bottom:18px">首页标语</h2><label>每行一条，最多 12 条</label><textarea id="slogans" rows="4">'+E(site.slogans.join('\n'))+'</textarea></section><section class="panel"><h2 style="margin-bottom:18px">主视觉图片</h2><label>每行一个 HTTPS 链接或本站路径，最多 8 张</label><textarea id="images" rows="3">'+E(site.images.join('\n'))+'</textarea></section></div>'}
+function albumList(){return title('共享相册','仅管理当前设备已取得管理员权限的相册。',btn('newAlbum','＋ 创建相册'))+'<section class="panel"><div class="panel-head"><h2>我的相册</h2></div>'+(albumError?'<p class="muted">'+E(albumError)+'</p>':albums.map(a=>'<div class="list-row"><div class="album-cover">'+icon('image')+'</div><div class="grow"><b>'+E(a.name)+'</b><small>'+a.count+' 张照片 · 管理员</small><small>'+E(a.description)+'</small></div>'+btn('albumDetail','设置','secondary','data-id="'+E(a.id)+'"')+'</div>').join('')||'<p class="empty">当前设备没有管理权限的相册。</p>')+'<div class="callout" style="margin-top:18px">在这里创建相册无需再输入相册管理员口令。已有相册仍依据当前设备的原权限管理，换设备需按原流程恢复。</div><p style="margin-top:15px"><a class="secondary" href="/#gallery" target="_blank" rel="noopener noreferrer">打开共享相册 · 照片管理</a></p></section>'}
+function albumModal(a){showModal(a?'相册设置':'创建相册','<form id="albumForm" data-id="'+E(a?.id||'')+'"><div class="field"><label>相册名称</label><input required maxlength="40" name="name" value="'+E(a?.name||'')+'"></div><div class="field"><label>简介</label><textarea maxlength="160" name="description">'+E(a?.description||'')+'</textarea></div><div class="actions"><button class="primary" type="submit">'+(a?'保存修改':'创建相册')+'</button>'+(a?btn('albumInvite','查看邀请码','secondary','data-id="'+E(a.id)+'"'):'')+'</div></form>')}
+function tools(){const list=[['games','游戏专区','种田规划及游戏工具'],['gallery','共享相册','私密相册'],['tools','工具箱','小聚账本等轻量工具'],['life','生活记录','文章与日常'],['board','留言板','朋友交流']];return title('工具与功能','设置公开总览与导航的功能入口。')+'<section class="panel">'+list.map(([k,n,d])=>'<div class="tool-row"><div class="grow"><h3>'+n+'</h3><p class="muted">'+d+'</p></div><label class="switch-row"><input class="toggle" type="checkbox" data-module="'+k+'" '+(site.modules[k]!==false?'checked':'')+'> 显示入口</label></div>').join('')+'<div class="callout">仅隐藏入口，不会删除工具或数据，也不作为访问权限控制。</div></section>'}
+function comments(){return title('留言与评论','使用原有 Twikoo 管理面板。')+'<section class="panel stack"><h2>评论区管理</h2><div class="callout">评论密码不会储存在此后台。可在手机系统密码管理器中保存并自动填充，避免每次输入长密码。Twikoo 继续独立认证。</div><div><a class="secondary" href="/guestbook" target="_blank" rel="noopener noreferrer">打开留言板及原管理面板</a></div></section>'}
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;secret=$('#adminKey').value;setBusy(true);$('#loginError').textContent='验证中…';try{loadSite(await api('site','read'));$('#adminKey').value='';$('#loginScreen').hidden=true;$('#appShell').hidden=false;articleError='正在读取文章…';albumError='正在读取相册…';render();await Promise.all([loadArticles(),loadAlbums()]);render()}catch(ex){secret='';site=null;$('#loginError').textContent=ex.message;$('#loginScreen').hidden=false;$('#appShell').hidden=true}finally{setBusy(false)}})
+document.addEventListener('input',e=>{const el=e.target;if(editing&&el.dataset.article){editing[el.dataset.article]=el.value;dirty=true}if(editing&&el.dataset.block!==undefined){editing.blocks[+el.dataset.block].text=el.value;dirty=true}})
+document.addEventListener('change',async e=>{const el=e.target;if(el.id==='mobileNav')return go(el.value);if(el.dataset.module){if(busy)return;await saveSite({...site,modules:{...site.modules,[el.dataset.module]:el.checked}});render()}})
+document.addEventListener('click',async e=>{const n=e.target.closest('[data-go]');if(n)return go(n.dataset.go);const b=e.target.closest('[data-action]');if(!b||busy)return;const {action:a,id,index,type}=b.dataset;if(sections.some(s=>s[0]===a))return go(a)
+ if(a==='logout'){if(dirty&&!confirm('有未保存的文章，确定退出？'))return;secret='';site=null;articles=[];albums=[];editing=null;dirty=false;view='home';$('#modal').close();$('#main').replaceChildren();$('#appShell').hidden=true;$('#loginScreen').hidden=false;$('#loginError').textContent='已退出。';return}
+ if(a==='newArticle')return openArticle();if(a==='editArticle')return openArticle(id);if(a==='preview')return preview();if(a==='addBlock'){editing.blocks.push({type,text:''});dirty=true;$('#blocks').innerHTML=blocksMarkup()}if(a==='removeBlock'&&!editing.blocks[+index]?.id){editing.blocks.splice(+index,1);dirty=true;$('#blocks').innerHTML=blocksMarkup()}
+ if(a==='saveDraft'||a==='unpublish')return saveArticle('draft');if(a==='savePublished')return saveArticle('published')
+ if(a==='newNotice')return openNotice(-1);if(a==='editNotice')return openNotice(+index)
+ if(a==='toggleNotice'){const notices=site.notices.map((n,i)=>i===+index?{...n,published:!n.published}:n);return saveSite({...site,notices})}
+ if(a==='deleteNotice'&&confirm('确认删除该公告？'))return saveSite({...site,notices:site.notices.filter((n,i)=>i!==+index)})
+ if(a==='saveAppearance'){const lines=s=>$(s).value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);return saveSite({...site,slogans:lines('#slogans'),images:lines('#images')})}
+ if(a==='newAlbum')return albumModal();if(a==='albumDetail')return albumModal(albums.find(x=>x.id===id));if(a==='albumInvite'){setBusy(true);try{const d=await api('albums','invite',{albumId:id});showModal('相册邀请码','<p class="callout">仅私下发送给朋友。</p><input readonly value="'+E(d.code)+'">')}catch(ex){toast(ex.message)}finally{setBusy(false)}}
+ if(a==='close')$('#modal').close()
 })
-$('#logout').onclick=()=>{secret='';revision='';notices=[];$('#slogans').value='';$('#images').value='';$('#notices').innerHTML='';$('#editor').hidden=true;$('#login').hidden=false;message('已退出登录。')}
-$('#add').onclick=()=>{if(notices.length>=20)return;notices.unshift({title:'',body:'',date:today(),pinned:false,href:''});render();$('#notices input')?.focus()}
-$('#notices').addEventListener('input',e=>{const field=e.target.dataset.field,index=Number(e.target.closest('[data-index]')?.dataset.index);if(field&&notices[index])notices[index][field]=e.target.type==='checkbox'?e.target.checked:e.target.value})
-$('#notices').addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(!b)return;if(confirm('从草稿中删除这条公告？保存后才会正式生效。')){notices.splice(Number(b.dataset.remove),1);render()}})
-const lines=id=>$(id).value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
-function validUrl(v){if(/^\/(?!\/)/.test(v)&&!/[\\\u0000-\u0020]/.test(v))return true;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}}
-$('#save').onclick=async()=>{
- if(busy)return
- const slogans=lines('#slogans'),images=lines('#images')
- if(slogans.length>12||slogans.some(s=>Array.from(s).length>80))return message('标语最多 12 条，每条 80 字。')
- if(images.length>8||images.some(v=>v.length>1500||!validUrl(v)))return message('图片必须是有效 HTTPS 链接或本站路径，最多 8 张。')
- if(notices.some(n=>!n.title.trim()||(n.href&&!validUrl(n.href))))return message('请填写每条公告标题，并检查链接格式。')
- setBusy(true);message('正在保存…');$('#editor').inert=true
- try{load(await request('save',{revision,config:{slogans,images,notices}}));message('已保存并发布。访客重新加载首页即可看到。')}catch(err){message(err.message)}finally{$('#editor').inert=false;setBusy(false)}
-}
+document.addEventListener('submit',async e=>{const f=e.target;if(!['noticeForm','albumForm'].includes(f.id))return;e.preventDefault();if(busy)return;const d=Object.fromEntries(new FormData(f))
+ if(f.id==='noticeForm'){const index=+f.dataset.index,n={title:d.title,body:d.body,date:d.date,href:d.href,pinned:!!d.pinned,published:e.submitter?.value==='published'};if(!n.title.trim())return;const notices=site.notices.slice();if(index<0){if(notices.length>=20)return toast('公告最多 20 条。');notices.unshift(n)}else notices[index]=n;return saveSite({...site,notices})}
+ setBusy(true);try{const albumId=f.dataset.id,r=await api('albums',albumId?'edit':'admin-create',{albumId,name:d.name,description:d.description});await loadAlbums();render();if(r.code)showModal('相册已创建','<p class="callout">邀请码（仅私下分享）</p><input readonly value="'+E(r.code)+'">');else{$('#modal').close();toast('相册设置已保存。')}}catch(ex){toast(ex.message)}finally{setBusy(false)}
+})
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
