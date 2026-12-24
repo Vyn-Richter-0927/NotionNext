@@ -1,8 +1,8 @@
 // Site administrator only; reads and writes exclusively the existing Notion blog data source.
-import { timingSafeEqual, createHash } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import {sameOrigin,authorizedAdmin} from '../../../lib/houttuynia/admin-session.js'
 const ID=/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i
 const digest=v=>createHash('sha256').update(v).digest()
-const same=(a,b)=>timingSafeEqual(digest(a),digest(b))
 const error=(status,msg)=>Object.assign(new Error(msg),{status})
 const norm=id=>String(id).replace(/-/g,'').toLowerCase()
 const richText=v=>[{type:'text',text:{content:v}}]
@@ -78,10 +78,8 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store, max-age=0');res.setHeader('X-Content-Type-Options','nosniff')
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({error:'仅支持 POST。'})}
  try{
-  const origin=req.headers.origin,host=String(req.headers['x-forwarded-host']||req.headers.host||'').split(',')[0].trim()
-  if(!origin||new URL(origin).host!==host||req.headers['sec-fetch-site']==='cross-site'||(process.env.NODE_ENV==='production'&&new URL(origin).protocol!=='https:'))throw error(403,'禁止跨站请求。')
-  const key=process.env.HOUTTUYNIA_ADMIN_KEY||'',auth=req.headers.authorization||''
-  if(key.length<32||typeof auth!=='string'||!auth.startsWith('Bearer ')||!same(auth.slice(7),key))throw error(401,'管理密钥不正确。')
+  if(!sameOrigin(req))throw error(403,'禁止跨站请求。')
+  if(!authorizedAdmin(req))throw error(401,'管理后台登录已失效，请重新登录。')
   const b=req.body||{},s=await source()
   if(b.action==='list'){const rows=await getRows(s);return res.status(200).json({articles:rows.map(r=>item(r,s)).sort((a,b)=>b.date.localeCompare(a.date)),categories:s.options('category'),tags:s.options('tags')})}
   if(b.action==='read'){const r=await page(s,b.id),bs=await blocks(r.id),simple=bs.map(blockInfo);return res.status(200).json({article:{...item(r,s),revision:rev(r,bs),editableBody:simple.every(Boolean),blocks:simple.every(Boolean)?simple:[]}})}

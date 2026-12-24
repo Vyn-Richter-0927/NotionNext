@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { handle,internals } from '../lib/houttuynia/album-server.js'
 import crypto from 'node:crypto'
+import {sessionCookie} from '../lib/houttuynia/admin-session.js'
 process.env.SUPABASE_URL='https://test-project.supabase.co'
 process.env.SUPABASE_SECRET_KEY='sb_secret_mock_not_real'
 process.env.ALBUM_SESSION_SECRET='test-only-secret-not-used-in-production-123456789'
@@ -47,7 +48,7 @@ globalThis.fetch=async (url,opt)=>{
  if(path===base+bucket&&method==='DELETE'){body.prefixes.forEach(p=>objects.delete(p));return json([])}
  throw Error('unexpected mock '+method+' '+path)
 }
-function client(){
+function client(adminCookie=''){
  let cookie=''
  return {async image(url,site='same-origin'){
   let status,data,headers={}
@@ -57,7 +58,7 @@ function client(){
   return {status,data,headers}
  },async call(action,fields={},origin='http://localhost:4000',auth=''){
   let status,data,headers={}
-  const req={method:'POST',headers:{host:'localhost:4000',origin,cookie,'sec-fetch-site':'same-origin',authorization:auth},body:{action,...fields},socket:{remoteAddress:'127.0.0.1'}}
+  const req={method:'POST',headers:{host:'localhost:4000',origin,cookie:[cookie,adminCookie].filter(Boolean).join('; '),'sec-fetch-site':'same-origin',authorization:auth},body:{action,...fields},socket:{remoteAddress:'127.0.0.1'}}
   const res={setHeader:(k,v)=>headers[k]=v,status(n){status=n;return this},json(v){data=v;return this}}
   await handle(req,res)
   if(headers['Set-Cookie'])cookie=headers['Set-Cookie'].split(';')[0]
@@ -111,3 +112,11 @@ test('JPEG metadata removes APP1, rejects invalid and over-limit size',()=>{
 })
 
 test('admin create uses site key but never grants access on other devices',async()=>{process.env.HOUTTUYNIA_ADMIN_KEY='mock-site-admin-key-01234567890123456789';const a=client(),outside=client();assert.equal((await a.call('admin-create',{name:'test'})).status,403);assert.equal((await a.call('admin-create',{name:'test'},'http://localhost:4000','Bearer wrong')).status,403);const c=await a.call('admin-create',{name:'test'},'http://localhost:4000','Bearer '+process.env.HOUTTUYNIA_ADMIN_KEY);assert.equal(c.status,200);assert.ok(c.data.code);assert.equal((await outside.call('detail',{albumId:c.data.id})).status,404);assert.equal((await a.call('detail',{albumId:c.data.id})).data.album.role,'owner')})
+
+test('signed admin session grants creation, not friend album access',async()=>{
+ const a=client(sessionCookie(true).header.split(';')[0]);const other=client()
+ const c=await a.call('admin-create',{name:'session test'});assert.equal(c.status,200)
+ assert.equal((await other.call('detail',{albumId:c.data.id})).status,404)
+ assert.equal((await other.call('admin-create',{name:'no'})).status,403)
+ assert.equal((await a.call('detail',{albumId:c.data.id})).data.album.role,'owner')
+})

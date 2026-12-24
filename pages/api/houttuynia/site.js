@@ -1,9 +1,9 @@
-import { timingSafeEqual, createHash } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import { authorizedAdmin, sameOrigin } from '../../../lib/houttuynia/admin-session.js'
 
 const defaultConfig = () => ({ slogans: ['人一到期末周就什么都想干~'], images: [], notices: [] })
 const idPattern = /^[a-f0-9]{8}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{12}$/i
 const digest = value => createHash('sha256').update(value).digest()
-const same = (a,b) => timingSafeEqual(digest(a),digest(b))
 const text = (v,max) => typeof v === 'string' ? Array.from(v.trim()).slice(0,max).join('') : ''
 function httpsUrl(value) {
   if (typeof value !== 'string' || value.length > 1500) return ''
@@ -51,12 +51,8 @@ export default async function handler(req,res) {
   if (req.method!=='POST') {res.setHeader('Allow','GET, POST');return res.status(405).end()}
   const key=process.env.HOUTTUYNIA_ADMIN_KEY||''
   if (!configured || key.length<32) return res.status(503).json({error:'管理后台尚未配置'})
-  const origin=req.headers.origin
-  try {
-    if (origin && new URL(origin).host !== req.headers.host) return res.status(403).json({error:'禁止跨站请求'})
-  } catch { return res.status(403).json({error:'禁止跨站请求'}) }
-  const auth=req.headers.authorization||''
-  if (typeof auth!=='string'||!auth.startsWith('Bearer ')||!same(auth.slice(7),key)) return res.status(401).json({error:'管理密钥不正确'})
+  if(!sameOrigin(req))return res.status(403).json({error:'禁止跨站请求'})
+  if(!authorizedAdmin(req))return res.status(401).json({error:'管理后台登录已失效，请重新登录'})
   try {
     const existing=await read(id)
     if(req.body?.action==='read')return res.status(200).json(existing)

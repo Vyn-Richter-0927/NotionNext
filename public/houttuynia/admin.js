@@ -4,15 +4,15 @@ const paths={home:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y
 const icon=k=>'<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[k]+'</svg></span>';
 const sections=[['home','home','管理总览'],['articles','article','文章管理'],['notices','notice','公告管理'],['appearance','settings','首页外观'],['albums','image','共享相册'],['tools','tools','工具与功能'],['comments','board','留言与评论']];
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}),id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-let secret='',revision='',site=null,articles=[],albums=[],categories=[],tags=[],view='home',editing=null,dirty=false,busy=false,articleError='',albumError='',toastTimer
+let revision='',site=null,articles=[],albums=[],categories=[],tags=[],view='home',editing=null,dirty=false,busy=false,articleError='',albumError='',toastTimer
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.add('hidden'),4500)}
 const btn=(action,txt,cls='primary',extra='')=>'<button class="'+cls+'" data-action="'+action+'" '+extra+'>'+E(txt)+'</button>'
 const title=(head,desc='',button='')=>'<div class="title-row"><div><h1>'+E(head)+'</h1>'+(desc?'<p class="muted">'+E(desc)+'</p>':'')+'</div>'+button+'</div>'
 const status=s=>'<span class="status '+E(s)+'">'+({draft:'草稿',published:'已发布',archived:'未发布'}[s]||E(s))+'</span>'
 async function api(path,action,fields={}){
- const res=await fetch('/api/houttuynia/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify({action,...fields})})
+ const res=await fetch('/api/houttuynia/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})})
  let d;try{d=await res.json()}catch{throw Error('服务暂时不可用，请重试。')}
- if(!res.ok)throw Error(d.error||'操作失败。')
+ if(!res.ok)throw Object.assign(Error(d.error||'操作失败。'),{status:res.status})
  return d
 }
 function loadSite(d){revision=d.revision;site=d.config;site.modules=site.modules||{};site.notices=site.notices.map(n=>({...n,published:n.published!==false}))}
@@ -63,11 +63,15 @@ function albumList(){return title('共享相册','仅管理当前设备已取得
 function albumModal(a){showModal(a?'相册设置':'创建相册','<form id="albumForm" data-id="'+E(a?.id||'')+'"><div class="field"><label>相册名称</label><input required maxlength="40" name="name" value="'+E(a?.name||'')+'"></div><div class="field"><label>简介</label><textarea maxlength="160" name="description">'+E(a?.description||'')+'</textarea></div><div class="actions"><button class="primary" type="submit">'+(a?'保存修改':'创建相册')+'</button>'+(a?btn('albumInvite','查看邀请码','secondary','data-id="'+E(a.id)+'"'):'')+'</div></form>')}
 function tools(){const list=[['games','游戏专区','种田规划及游戏工具'],['gallery','共享相册','私密相册'],['tools','工具箱','小聚账本等轻量工具'],['life','生活记录','文章与日常'],['board','留言板','朋友交流']];return title('工具与功能','设置公开总览与导航的功能入口。')+'<section class="panel">'+list.map(([k,n,d])=>'<div class="tool-row"><div class="grow"><h3>'+n+'</h3><p class="muted">'+d+'</p></div><label class="switch-row"><input class="toggle" type="checkbox" data-module="'+k+'" '+(site.modules[k]!==false?'checked':'')+'> 显示入口</label></div>').join('')+'<div class="callout">仅隐藏入口，不会删除工具或数据，也不作为访问权限控制。</div></section>'}
 function comments(){return title('留言与评论','使用原有 Twikoo 管理面板。')+'<section class="panel stack"><h2>评论区管理</h2><div class="callout">评论密码不会储存在此后台。可在手机系统密码管理器中保存并自动填充，避免每次输入长密码。Twikoo 继续独立认证。</div><div><a class="secondary" href="/guestbook" target="_blank" rel="noopener noreferrer">打开留言板及原管理面板</a></div></section>'}
-$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;secret=$('#adminKey').value;setBusy(true);$('#loginError').textContent='验证中…';try{loadSite(await api('site','read'));$('#adminKey').value='';$('#loginScreen').hidden=true;$('#appShell').hidden=false;articleError='正在读取文章…';albumError='正在读取相册…';render();await Promise.all([loadArticles(),loadAlbums()]);render()}catch(ex){secret='';site=null;$('#loginError').textContent=ex.message;$('#loginScreen').hidden=false;$('#appShell').hidden=true}finally{setBusy(false)}})
+function clearScreen(message=''){site=null;articles=[];albums=[];editing=null;dirty=false;view='home';$('#modal').close();$('#main').replaceChildren();$('#appShell').hidden=true;$('#loginScreen').hidden=false;$('#loginError').textContent=message;$('#adminKey').value=''}
+async function openSession(){loadSite(await api('site','read'));$('#adminKey').value='';$('#loginScreen').hidden=true;$('#appShell').hidden=false;articleError='正在读取文章…';albumError='正在读取相册…';render();await Promise.all([loadArticles(),loadAlbums()]);render()}
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;setBusy(true);$('#loginError').textContent='验证中…';try{await api('session','login',{key:$('#adminKey').value,remember:$('#rememberDevice').checked});$('#adminKey').value='';await openSession()}catch(ex){clearScreen(ex.message)}finally{setBusy(false)}})
+async function resumeSession(){setBusy(true);$('#loginError').textContent='检查登录状态…';try{await api('session','status');await openSession()}catch(ex){clearScreen(ex.status===401?'':ex.message)}finally{setBusy(false)}}
 document.addEventListener('input',e=>{const el=e.target;if(editing&&el.dataset.article){editing[el.dataset.article]=el.value;dirty=true}if(editing&&el.dataset.block!==undefined){editing.blocks[+el.dataset.block].text=el.value;dirty=true}})
 document.addEventListener('change',async e=>{const el=e.target;if(el.id==='mobileNav')return go(el.value);if(el.dataset.module){if(busy)return;await saveSite({...site,modules:{...site.modules,[el.dataset.module]:el.checked}});render()}})
 document.addEventListener('click',async e=>{const n=e.target.closest('[data-go]');if(n)return go(n.dataset.go);const b=e.target.closest('[data-action]');if(!b||busy)return;const {action:a,id,index,type}=b.dataset;if(sections.some(s=>s[0]===a))return go(a)
- if(a==='logout'){if(dirty&&!confirm('有未保存的文章，确定退出？'))return;secret='';site=null;articles=[];albums=[];editing=null;dirty=false;view='home';$('#modal').close();$('#main').replaceChildren();$('#appShell').hidden=true;$('#loginScreen').hidden=false;$('#loginError').textContent='已退出。';return}
+ if(a==='logout'){if(dirty&&!confirm('有未保存的文章，确定退出？'))return;setBusy(true);try{await api('session','logout');clearScreen('已退出。');$('#rememberDevice').checked=false}catch(ex){toast('退出未完成，请重试：'+ex.message)}finally{setBusy(false)}return}
+
  if(a==='newArticle')return openArticle();if(a==='editArticle')return openArticle(id);if(a==='preview')return preview();if(a==='addBlock'){editing.blocks.push({type,text:''});dirty=true;$('#blocks').innerHTML=blocksMarkup()}if(a==='removeBlock'&&!editing.blocks[+index]?.id){editing.blocks.splice(+index,1);dirty=true;$('#blocks').innerHTML=blocksMarkup()}
  if(a==='saveDraft'||a==='unpublish')return saveArticle('draft');if(a==='savePublished')return saveArticle('published')
  if(a==='newNotice')return openNotice(-1);if(a==='editNotice')return openNotice(+index)
@@ -82,3 +86,5 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['noticeForm',
  setBusy(true);try{const albumId=f.dataset.id,r=await api('albums',albumId?'edit':'admin-create',{albumId,name:d.name,description:d.description});await loadAlbums();render();if(r.code)showModal('相册已创建','<p class="callout">邀请码（仅私下分享）</p><input readonly value="'+E(r.code)+'">');else{$('#modal').close();toast('相册设置已保存。')}}catch(ex){toast(ex.message)}finally{setBusy(false)}
 })
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
+
+resumeSession()

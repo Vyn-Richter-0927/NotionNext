@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {sessionCookie} from '../lib/houttuynia/admin-session.js'
 import articles from '../pages/api/houttuynia/articles.js'
 import site,{normalizeConfig} from '../pages/api/houttuynia/site.js'
 process.env.HOUTTUYNIA_ADMIN_KEY='mock-admin-key-0123456789-0123456789'
@@ -22,8 +23,8 @@ global.fetch=async (url,opts)=>{
  if(path==='blocks/'+bid){if(m==='PATCH'&&body.paragraph){mutations++;bs[0].paragraph=body.paragraph;bs[0].last_edited_time='2';return ret(bs[0])}if(m==='PATCH'){siteCfg=body.code.rich_text.map(x=>x.text.content).join('')}return ret({type:'code',code:{rich_text:rich(siteCfg)}})}
  throw Error('unexpected '+path)
 }
-async function invoke(handler,body,key=process.env.HOUTTUYNIA_ADMIN_KEY,method='POST',origin='https://example.org'){
- let status,data;const req={method,body,headers:{origin,host:'example.org',authorization:'Bearer '+key,'sec-fetch-site':'same-origin'}}
+async function invoke(handler,body,key=process.env.HOUTTUYNIA_ADMIN_KEY,method='POST',origin='https://example.org',cookie=''){
+ let status,data;const req={method,body,headers:{origin,host:'example.org',cookie,authorization:'Bearer '+key,'sec-fetch-site':'same-origin'}}
  await handler(req,{setHeader(){},status(s){status=s;return this},json(v){data=v;return this},end(){}})
  return {status,data}
 }
@@ -43,3 +44,9 @@ let r=await invoke(site,{},undefined,'GET');assert.equal(r.status,200);assert.de
 let sr=await invoke(site,{action:'read'});assert.equal(sr.data.config.notices.length,2)
 let next=sr.data.config;next.modules.tools=false;r=await invoke(site,{action:'save',revision:sr.data.revision,config:next});assert.equal(r.status,200);assert.equal(r.data.config.modules.tools,false)
 console.log('PASS authentication, origin, Notion draft/publish, edit, conflict, protected page, draft notice remains private, settings compatibility')
+
+const cookie=sessionCookie(true).header.split(';')[0]
+assert.equal((await invoke(articles,{action:'list'},'', 'POST','https://example.org',cookie)).status,200)
+assert.equal((await invoke(site,{action:'read'},'', 'POST','https://example.org',cookie)).status,200)
+assert.equal((await invoke(site,{action:'read'},'', 'POST','https://evil.org',cookie)).status,403)
+console.log('PASS signed session for article and site management')
