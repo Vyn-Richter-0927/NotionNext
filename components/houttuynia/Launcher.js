@@ -44,7 +44,7 @@ export default function Launcher ({ launcherData }) {
       <iframe
         ref={frame}
         title='鱼腥草研究所'
-        src='/houttuynia/launcher.html'
+        src='/houttuynia/launcher.html?v=20261225-motion1'
         onLoad={() => send.current?.()}
         style={{ position: 'fixed', inset: 0, display: 'block', width: '100%', height: '100%', border: 0, background: '#fff' }}
       />

@@ -135,3 +135,47 @@ dialog[open]{animation:dialog-in .23s cubic-bezier(.2,.7,.25,1) both}dialog::bac
 
 [hidden]{display:none!important}.notice-row{border-bottom:1px solid var(--line);padding:14px 0}.notice-row:last-child{border-bottom:0}.notice-row summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none}.notice-row summary::-webkit-details-marker{display:none}.notice-row summary b{font-size:15px;min-width:0;overflow-wrap:anywhere}.notice-row summary small{font-size:12px;white-space:nowrap;color:var(--muted)}.notice-row p{white-space:pre-wrap;color:var(--muted);font-size:14px;line-height:1.7;margin:10px 0;overflow-wrap:anywhere}.notice-row[open] summary{color:var(--deep)}
 
+
+
+/* Hide preview-only controls before configuration or JavaScript is ready. */
+body:not(.local-customization) [data-action="settings"],
+body:not(.local-customization) [data-action="manage-images"],
+dialog:not([open]){display:none!important}
+
+/* A light, descending cascade; only actual route entry starts it. */
+@keyframes lab-land{
+  from{opacity:0;transform:translateY(-19px) scale(.985)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+.launch-entering .launch-top,
+.launch-entering .launch-hero .visual,
+.launch-entering .hero-copy .english,
+.launch-entering .hero-copy h1,
+.launch-entering .hero-copy .slogan,
+.launch-entering .hero-buttons,
+.launch-entering .launch-bottom,
+.overview-entering .overview-intro,
+.overview-entering .overview-updates,
+.overview-entering .module-card{
+  animation:lab-land .52s cubic-bezier(.2,.78,.25,1) backwards;
+  animation-delay:var(--land-delay,0ms);
+}
+.launch-entering .launch-top{--land-delay:0ms}
+.launch-entering .hero-copy .english{--land-delay:65ms}
+.launch-entering .hero-copy h1{--land-delay:115ms}
+.launch-entering .launch-hero .visual{--land-delay:165ms}
+.launch-entering .hero-copy .slogan{--land-delay:215ms}
+.launch-entering .hero-buttons{--land-delay:265ms}
+.launch-entering .launch-bottom{--land-delay:300ms}
+.launch-entering .hero-art{animation:none}
+.overview-entering .overview-updates{--land-delay:65ms}
+.overview-entering .module-card:nth-child(1){--land-delay:125ms}
+.overview-entering .module-card:nth-child(2){--land-delay:175ms}
+.overview-entering .module-card:nth-child(3){--land-delay:225ms}
+.overview-entering .module-card:nth-child(4){--land-delay:275ms}
+.overview-entering .module-card:nth-child(5){--land-delay:325ms}
+@media(max-width:760px){
+  .launch-entering .launch-hero .visual{--land-delay:45ms}
+  .launch-entering .hero-copy .english{--land-delay:120ms}
+  .launch-entering .hero-copy h1{--land-delay:170ms}
+}

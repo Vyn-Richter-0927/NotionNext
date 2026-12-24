@@ -9,25 +9,41 @@ function quick(id,sym,label,desc=''){return '<a class="quick-card" href="#'+id+'
 let labData={posts:[],board:'',unavailable:false}, dataReceived=false;
 let siteConfigured=false,siteNotices=[];
 const isEmbedded=window.parent!==window;
+// Public launchers never expose the local preview editor, even while the cloud config loads.
+const localCustomization=!isEmbedded&&(location.protocol==='file:'||['localhost','127.0.0.1'].includes(location.hostname));
+document.body.classList.toggle('local-customization',localCustomization);
+document.querySelectorAll('[data-action="settings"]').forEach(b=>b.hidden=!localCustomization);
+if(isEmbedded){
+ try{const route=window.parent.location.hash;if(/^#(?:home|overview|blog|tools|games|life|gallery|board|farm)$/.test(route)&&location.hash!==route)history.replaceState(null,'',route)}catch{}
+}
 function safeHref(value){if(typeof value!=='string')return '';try{if(/^\/(?!\/)/.test(value)&&!/[\\\u0000-\u001f]/.test(value))return value;const u=new URL(value);return /^https?:$/.test(u.protocol)?u.href:''}catch{return ''}}
 function linkAttrs(value){const href=safeHref(value);return 'href="'+esc(href||'#life')+'"'+(/^https?:/.test(href)?' target="_blank" rel="noopener noreferrer"':isEmbedded?' target="_top"':'')}
 function articleRows(posts,compact=false){return posts.map(p=>'<a class="update-row article-row" '+linkAttrs(p.href)+'><div><b>'+esc(p.title)+'</b>'+(!compact&&p.summary?'<p class="muted">'+esc(p.summary)+'</p>':'')+'</div><span class="article-meta">'+esc(p.date||p.category||'')+'</span></a>').join('')}
 function articleState(){return !dataReceived?'正在读取 Notion 文章…':labData.unavailable?'暂时无法读取 Notion，请稍后重试。':'暂无已公开的文章。'}
-function announcementRows(){if(!siteConfigured)return '<div class="update-row"><b>研究所新版测试中</b><span class="tag">预览</span></div>';if(!siteNotices.length)return '<div class="update-row muted">暂无公告</div>';return [...siteNotices].sort((a,b)=>Number(b.pinned)-Number(a.pinned)||String(b.date).localeCompare(String(a.date))).map(n=>'<details class="notice-row"><summary><b>'+ (n.pinned?'<span class="tag">置顶</span> ':'')+esc(n.title)+'</b><small>'+esc(n.date||'')+'</small></summary>'+(n.body?'<p>'+esc(n.body)+'</p>':'')+(n.href?'<a class="quiet" '+linkAttrs(n.href)+'>查看详情</a>':'')+'</details>').join('')}
+function announcementRows(){if(!siteConfigured)return '<div class="update-row muted">'+(localCustomization?'研究所新版测试中':'暂无公告')+'</div>';if(!siteNotices.length)return '<div class="update-row muted">暂无公告</div>';return [...siteNotices].sort((a,b)=>Number(b.pinned)-Number(a.pinned)||String(b.date).localeCompare(String(a.date))).map(n=>'<details class="notice-row"><summary><b>'+ (n.pinned?'<span class="tag">置顶</span> ':'')+esc(n.title)+'</b><small>'+esc(n.date||'')+'</small></summary>'+(n.body?'<p>'+esc(n.body)+'</p>':'')+(n.href?'<a class="quiet" '+linkAttrs(n.href)+'>查看详情</a>':'')+'</details>').join('')}
 function renderTabs(){let el=$('#tabcontent');if(!el)return;document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.textContent===tab);b.setAttribute('aria-selected',b.textContent===tab)});el.innerHTML=tab==='生活记录'?(labData.posts.length?articleRows(labData.posts.slice(0,3),true):'<div class="update-row"><span class="muted">'+articleState()+'</span></div>')+'<a class="quiet" href="#life">查看全部生活记录</a>':tab==='公告栏'?announcementRows():'<a class="update-row" href="#games"><b>游戏专区 · 90 格动态种田规划器</b><span class="tag">可使用</span></a>'}
 const imageKey='houttuynia-hero-images-v1';
 let heroImages=[],heroIndex=0;
 try{const saved=JSON.parse(localStorage.getItem(imageKey));if(saved&&Array.isArray(saved.images)){heroImages=saved.images.filter(x=>x&&typeof x.src==='string'&&/^data:image\/(webp|jpeg|png);base64,/.test(x.src)).slice(0,8);heroIndex=Math.max(0,Math.min(Number(saved.index)||0,heroImages.length))}}catch{}
+if(!localCustomization){slogans=[...original];current=0;heroImages=[];heroIndex=0;}
 const defaultArtwork='<div class="artwork" aria-hidden="true"><span class="orbit"></span><span class="orbit two"></span><span class="orbit three"></span><span class="dot"></span><span class="dot d2"></span><div class="mark"><span class="petal a"></span><span class="petal b"></span><span class="petal c"></span><span class="twig"></span></div></div>';
 function heroArtwork(){const item=heroImages[heroIndex-1];return item?'<img class="hero-photo" src="'+esc(item.src)+'" alt="首页主视觉图片">':defaultArtwork}
-function heroVisual(){return '<div class="visual"><div id="hero-art" class="hero-art">'+heroArtwork()+'</div>'+(siteConfigured?(heroImages.length>1?'<div class="visual-actions"><button data-action="next-image" aria-label="切换首页图片">↻</button></div>':''):'<div class="visual-actions"><button data-action="next-image" aria-label="切换首页图片" title="切换首页图片">↻</button><button data-action="manage-images" title="管理首页图片">更换图片</button></div>')+'</div>'}
+function visualActions(){return localCustomization&&!siteConfigured?'<div class="visual-actions"><button data-action="next-image" aria-label="切换首页图片" title="切换首页图片">↻</button><button data-action="manage-images" title="管理首页图片">更换图片</button></div>':heroImages.length>1?'<div class="visual-actions"><button data-action="next-image" aria-label="切换首页图片">↻</button></div>':''}
+function heroVisual(){return '<div class="visual"><div id="hero-art" class="hero-art">'+heroArtwork()+'</div>'+visualActions()+'</div>'}
+function sloganMarkup(){return '<span id="slogan">'+esc(slogans[current])+'</span>'+((localCustomization&&!siteConfigured)||slogans.length>1?'<button data-action="next-slogan" title="切换标语" aria-label="切换标语">↻</button>':'')}
+function refreshHome(){
+ const slogan=$('.launch-hero .slogan'),visual=$('.launch-hero .visual');
+ if(slogan)slogan.innerHTML=sloganMarkup();
+ if(visual){updateHero();visual.querySelector('.visual-actions')?.remove();visual.insertAdjacentHTML('beforeend',visualActions())}
+}
+
 function saveImages(){try{localStorage.setItem(imageKey,JSON.stringify({images:heroImages,index:heroIndex}));return true}catch{return false}}
 function updateHero(){const art=$('#hero-art');if(art)art.innerHTML=heroArtwork()}
 function imageList(message=''){const list=$('#image-list');list.innerHTML=[{name:'默认植物图案',src:null},...heroImages].map((item,i)=>'<div class="image-option '+(i===heroIndex?'selected':'')+'"><button class="image-choice" data-image-select="'+i+'" aria-pressed="'+(i===heroIndex)+'">'+(item.src?'<img src="'+esc(item.src)+'" alt="">':'<div class="default-thumb" aria-hidden="true">'+defaultArtwork+'</div>')+'<span>'+esc(item.name||'图片 '+i)+'</span>'+(i===heroIndex?'<small>当前使用</small>':'')+'</button>'+(i?'<button class="remove-image" data-image-delete="'+i+'" aria-label="删除图片 '+i+'">×</button>':'')+'</div>').join('');$('#image-message').textContent=message}
-function manageImages(){imageList();if($('#settings').open)$('#settings').close();if(!$('#images').open)$('#images').showModal()}
+function manageImages(){if(!localCustomization||siteConfigured)return;imageList();if($('#settings').open)$('#settings').close();if(!$('#images').open)$('#images').showModal()}
 function chooseImage(i){heroIndex=i;const ok=saveImages();updateHero();imageList(ok?'':'浏览器空间不足，本次更改不会永久保存。')}
 async function convertImage(file){if(!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)||file.size>20*1024*1024)throw Error('请选择小于20MB的常见图片文件');const url=URL.createObjectURL(file);try{const image=new Image();image.src=url;await image.decode();if(!image.naturalWidth||!image.naturalHeight)throw Error('无法读取图片');let scale=Math.min(1,1200/Math.max(image.naturalWidth,image.naturalHeight));let canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));let ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);let src=canvas.toDataURL('image/webp',.84);if(src.length>490000)src=canvas.toDataURL('image/jpeg',.62);if(src.length>490000){let small=document.createElement('canvas');small.width=Math.max(1,Math.round(canvas.width*.65));small.height=Math.max(1,Math.round(canvas.height*.65));small.getContext('2d').drawImage(canvas,0,0,small.width,small.height);src=small.toDataURL('image/jpeg',.65)}if(src.length>490000)throw Error('图片过大，请先缩小后尝试');return {name:file.name.slice(0,80),src}}finally{URL.revokeObjectURL(url)}}
-function home(){return '<div class="launch-top"><a class="launch-brand" href="#home"><span class="logo"><span class="leaf l1"></span><span class="leaf l2"></span><span class="leaf l3"></span><span class="stem"></span></span><span>鱼腥草的研究所</span></a>'+(!siteConfigured?'<button class="icon-button" data-action="settings" aria-label="设置">⚙</button>':'')+'</div><section class="hero launch-hero"><div class="hero-copy"><div class="english">HOUTTUYNIA LAB</div><h1>鱼腥草的研究所</h1><p class="slogan"><span id="slogan">'+esc(slogans[current])+'</span>'+(!siteConfigured||slogans.length>1?'<button data-action="next-slogan" title="切换标语" aria-label="切换标语">↻</button>':'')+'</p><div class="hero-buttons"><a class="primary launch-enter" href="#overview">进入研究所 <span class="enter-dot" aria-hidden="true"></span></a>'+(!siteConfigured?'<button class="quiet" data-action="settings">个性化设置</button>':'')+'</div></div>'+heroVisual()+'</section><div class="launch-bottom"><span>© 2026 Houttuynia Lab</span><span>adjudicator.top</span></div>'}
+function home(){return '<div class="launch-top"><a class="launch-brand" href="#home"><span class="logo"><span class="leaf l1"></span><span class="leaf l2"></span><span class="leaf l3"></span><span class="stem"></span></span><span>鱼腥草的研究所</span></a>'+(localCustomization&&!siteConfigured?'<button class="icon-button" data-action="settings" aria-label="设置">⚙</button>':'')+'</div><section class="hero launch-hero"><div class="hero-copy"><div class="english">HOUTTUYNIA LAB</div><h1>鱼腥草的研究所</h1><p class="slogan">'+sloganMarkup()+'</p><div class="hero-buttons"><a class="primary launch-enter" href="#overview">进入研究所 <span class="enter-dot" aria-hidden="true"></span></a>'+(localCustomization&&!siteConfigured?'<button class="quiet" data-action="settings">个性化设置</button>':'')+'</div></div>'+heroVisual()+'</section><div class="launch-bottom"><span>© 2026 Houttuynia Lab</span><span>adjudicator.top</span></div>'}
 const modules=[['games','♧','游戏专区','种田规划及游戏辅助工具','garden'],['gallery','▧','共享相册','与朋友收藏共同的回忆','photo'],['tools','▦','工具箱','轻量便利小工具','tools'],['life','◷','生活记录','文章、生活随笔与日常','life'],['board','◌','留言板','朋友之间的交流','board']];
 function overview(){return '<div class="overview-intro"><div><div class="english">HOUTTUYNIA LAB</div><h1>欢迎来到研究所</h1></div></div><section class="overview-updates panel"><div class="panel-head"><h2>最新动态</h2></div><div class="tabs" role="tablist" aria-label="动态分类">'+['公告栏','生活记录','项目'].map(t=>'<button role="tab" class="tab" data-tab="'+t+'">'+t+'</button>').join('')+'</div><div id="tabcontent"></div></section><section class="module-grid" aria-label="研究所区域">'+modules.map(([id,icon,title,desc,theme])=>'<a href="#'+id+'" class="module-card '+theme+'"><div class="module-art" aria-hidden="true"><span>'+icon+'</span><i></i><i></i></div><div class="module-copy"><h2>'+title+'</h2><p>'+desc+'</p></div><span class="module-open" aria-hidden="true">›</span></a>').join('')+'</section>'}
 function contentPage(id){
@@ -48,21 +64,46 @@ function page(id){
  if(id==='gallery')return ALBUM.root();
  return contentPage(id)
 }
-let renderedId=null, renderSequence=0;
-function render(){
+let renderedId=null, pendingId=null, renderSequence=0;
+function routeId(){
  let id=location.hash.slice(1)||'home';
  if(id==='blog')id='life';
- if(!sections.some(s=>s[0]===id)&&!['farm','home'].includes(id))id='home';
- const seq=++renderSequence,main=$('#main'),shell=$('.shell');
- const commit=()=>{if(seq!==renderSequence)return;if(renderedId==='gallery'&&id!=='gallery')ALBUM.leavePage();document.body.classList.toggle('launch-mode',id==='home');nav();main.innerHTML=page(id);if(id==='gallery')ALBUM.render();if(id==='overview')renderTabs();main.classList.remove('page-leaving');main.classList.remove('page-entering');void main.offsetWidth;main.classList.add('page-entering');renderedId=id;window.scrollTo(0,0)};
+ return sections.some(s=>s[0]===id)||['farm','home'].includes(id)?id:'home';
+}
+function render(){
+ const id=routeId(),main=$('#main');
+ // Data refreshes and duplicate parent messages are not page navigations.
+ if(pendingId===id)return;
+ if(renderedId===id&&pendingId===null)return;
+ const seq=++renderSequence;
+ pendingId=id;
+ const commit=()=>{
+  if(seq!==renderSequence)return;
+  pendingId=null;
+  if(renderedId==='gallery'&&id!=='gallery')ALBUM.leavePage();
+  document.body.classList.toggle('launch-mode',id==='home');
+  nav();main.innerHTML=page(id);
+  if(id==='gallery')ALBUM.render();
+  if(id==='overview')renderTabs();
+  main.classList.remove('page-leaving','page-entering','launch-entering','overview-entering');
+  void main.offsetWidth;
+  main.classList.add(id==='home'?'launch-entering':id==='overview'?'overview-entering':'page-entering');
+  renderedId=id;window.scrollTo(0,0);
+ };
  if(renderedId!==null&&renderedId!==id&&!matchMedia('(prefers-reduced-motion: reduce)').matches){main.classList.add('page-leaving');setTimeout(commit,145)}else commit();
 }
-function settings(){const el=$('#slogan-list');el.innerHTML=slogans.map((s,i)=>'<div class="slogan-option"><input type="radio" name="slogan" id="s'+i+'" '+(i===current?'checked':'')+' value="'+i+'"><label for="s'+i+'">'+esc(s)+'</label>'+(slogans.length>1?'<button type="button" data-delete="'+i+'" aria-label="删除该标语">×</button>':'')+'</div>').join('');if(!$('#settings').open)$('#settings').showModal()}
-function updateSlogan(){if(!siteConfigured)save();let x=$('#slogan');if(x)x.textContent=slogans[current];if($('#settings').open)settings()}
-document.addEventListener('click',e=>{let b=e.target.closest('[data-action]');if(b){let a=b.dataset.action;if(a==='settings')settings();if(a==='next-slogan'){if(slogans.length===1){if(!siteConfigured)settings();}else{current=(current+1)%slogans.length;updateSlogan()}}if(a==='more'){$('#more-menu').innerHTML=sections.map(([id,sym,label])=>quick(id,sym,label)).join('')+quick('home','⌂','返回启动页');$('#more').showModal()}}let t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;renderTabs()}let d=e.target.closest('[data-delete]');if(d){let i=Number(d.dataset.delete);slogans.splice(i,1);if(i<current)current--;current=Math.min(current,slogans.length-1);updateSlogan()}if(e.target.closest('#more-menu a'))$('#more').close()});
+function refreshContent(){
+ if(pendingId!==null||renderedId!==routeId())return;
+ if(renderedId==='overview')renderTabs();
+ if(renderedId==='life')$('#main').innerHTML=page('life');
+}
+
+function settings(){if(!localCustomization||siteConfigured)return;const el=$('#slogan-list');el.innerHTML=slogans.map((s,i)=>'<div class="slogan-option"><input type="radio" name="slogan" id="s'+i+'" '+(i===current?'checked':'')+' value="'+i+'"><label for="s'+i+'">'+esc(s)+'</label>'+(slogans.length>1?'<button type="button" data-delete="'+i+'" aria-label="删除该标语">×</button>':'')+'</div>').join('');if(!$('#settings').open)$('#settings').showModal()}
+function updateSlogan(){if(localCustomization&&!siteConfigured)save();let x=$('#slogan');if(x)x.textContent=slogans[current];if($('#settings').open)settings()}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-action]');if(b){let a=b.dataset.action;if(a==='settings')settings();if(a==='next-slogan'){if(slogans.length===1){if(localCustomization&&!siteConfigured)settings();}else{current=(current+1)%slogans.length;updateSlogan()}}if(a==='more'){$('#more-menu').innerHTML=sections.map(([id,sym,label])=>quick(id,sym,label)).join('')+quick('home','⌂','返回启动页');$('#more').showModal()}}let t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;renderTabs()}let d=e.target.closest('[data-delete]');if(d){let i=Number(d.dataset.delete);slogans.splice(i,1);if(i<current)current--;current=Math.min(current,slogans.length-1);updateSlogan()}if(e.target.closest('#more-menu a'))$('#more').close()});
 $('#slogan-list').addEventListener('change',e=>{if(e.target.name==='slogan'){current=Number(e.target.value);updateSlogan()}});$('#add-slogan').addEventListener('submit',e=>{e.preventDefault();let input=$('#new-slogan'),s=input.value.trim();if(!s||slogans.length>=30)return;if(!slogans.includes(s))slogans.push(s);current=slogans.indexOf(s);input.value='';updateSlogan()});$('#reset-slogans').onclick=()=>{slogans=[...original];current=0;updateSlogan()};$('#settings-done').onclick=()=>$('#settings').close();window.addEventListener('hashchange',()=>{render();if(isEmbedded)window.parent.postMessage({type:'houttuynia-route',route:location.hash||'#home'},location.origin)});render();
 
-document.addEventListener('click',e=>{let action=e.target.closest('[data-action]')?.dataset.action;if(action==='manage-images')manageImages();if(action==='next-image'){if(!heroImages.length){if(!siteConfigured)manageImages()}else{heroIndex=siteConfigured?(heroIndex%heroImages.length)+1:(heroIndex+1)%(heroImages.length+1);if(!siteConfigured)saveImages();updateHero()}}const select=e.target.closest('[data-image-select]');if(select)chooseImage(Number(select.dataset.imageSelect));const remove=e.target.closest('[data-image-delete]');if(remove){let i=Number(remove.dataset.imageDelete);heroImages.splice(i-1,1);if(heroIndex===i)heroIndex=0;else if(heroIndex>i)heroIndex--;const ok=saveImages();updateHero();imageList(ok?'已移除图片。':'浏览器空间不足，本次操作仅临时生效。')}});
+document.addEventListener('click',e=>{let action=e.target.closest('[data-action]')?.dataset.action;if(action==='manage-images')manageImages();if(action==='next-image'){if(!heroImages.length){if(localCustomization&&!siteConfigured)manageImages()}else{heroIndex=siteConfigured?(heroIndex%heroImages.length)+1:(heroIndex+1)%(heroImages.length+1);if(localCustomization&&!siteConfigured)saveImages();updateHero()}}const select=e.target.closest('[data-image-select]');if(select)chooseImage(Number(select.dataset.imageSelect));const remove=e.target.closest('[data-image-delete]');if(remove){let i=Number(remove.dataset.imageDelete);heroImages.splice(i-1,1);if(heroIndex===i)heroIndex=0;else if(heroIndex>i)heroIndex--;const ok=saveImages();updateHero();imageList(ok?'已移除图片。':'浏览器空间不足，本次操作仅临时生效。')}});
 $('#open-images').onclick=manageImages;
 $('#restore-image').onclick=()=>chooseImage(0);
 $('#images-done').onclick=()=>$('#images').close();
@@ -77,7 +118,7 @@ if(isEmbedded){
   }
   const route=event.data.route;
   if(/^#(?:home|overview|blog|tools|games|life|gallery|board|farm)$/.test(route)&&location.hash!==route){history.replaceState(null,'',route)}
-  render();
+  render();refreshContent();
  });
  window.parent.postMessage({type:'houttuynia-ready'},location.origin);
 }else{
@@ -96,8 +137,10 @@ async function loadSiteConfig(){
   document.querySelectorAll('[data-action="settings"]').forEach(b=>b.hidden=true);
   if($('#settings').open)$('#settings').close();
   if($('#images').open)$('#images').close();
-  render();
+  if(renderedId==='home')refreshHome();
+  if(renderedId==='overview')renderTabs();
  }catch{}
 }
 loadSiteConfig();
+
 
