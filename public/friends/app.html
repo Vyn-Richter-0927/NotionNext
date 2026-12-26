@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>鱼腥草研究所</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="/houttuynia/style.css?v=20261225-admin2"><link rel="stylesheet" href="./friends.css?v=2">
+<link rel="stylesheet" href="/houttuynia/style.css?v=20261225-admin2"><link rel="stylesheet" href="./friends.css?v=3">
 </head>
 <body class="friends-app">
 <header class="friends-top">
@@ -23,7 +23,46 @@
   <section id="albums" data-screen hidden><button class="back-btn" data-route="shared">‹ 共享空间</button><div id="album-host" class="album-host"></div></section>
   <section id="ledger" data-screen hidden class="embedded"><div class="frame-title"><button class="back-btn" data-route="life">‹ 日常生活</button><b>小聚账本</b></div><iframe title="小聚账本" data-src="/houttuynia/xiaoju.html?friends=1"></iframe></section>
   <section id="farm" data-screen hidden class="embedded"><div class="frame-title"><button class="back-btn" data-route="games">‹ 游戏专区</button><b>动态种田规划</b></div><iframe title="90 格动态种田规划器" data-src="/houttuynia/farm.html"></iframe></section>
-  <section id="profile" data-screen hidden><div class="page-heading"><h1>我的</h1></div><div class="profile-card"><div class="feature-icon" data-icon="user"></div><div><h2>个人账户</h2><p>暂未开放</p></div></div><div class="info-card"><h2>数据存储</h2><p>相册使用原有设备权限；账本与种田记录保存在当前浏览器。</p></div><div class="info-card"><h2>安装与更新</h2><p>添加到桌面后可独立打开。共享相册需要联网。</p><button class="install-btn" data-install>安装指引</button></div><a class="blog-link" href="/">原网站 ↗</a></section>
+  <section id="profile" data-screen hidden><div class="page-heading"><h1>我的</h1></div><div class="account-preview" id="account-preview">
+    <div class="account-note"><span class="preview-indicator"></span>账户系统 · 交互预览</div>
+    <p class="account-caption">仅测试流程，请使用演示凭据，不要输入真实密码。此功能不影响当前工具权限。</p>
+    <div id="account-guest">
+      <div class="account-welcome"><div class="feature-icon" data-icon="user"></div><div><h2>欢迎来到研究所</h2><p>登录后管理你的个人空间</p></div></div>
+      <div class="account-switch" role="group" aria-label="选择账户操作"><button type="button" data-account-view="login" aria-pressed="true">登录</button><button type="button" data-account-view="register" aria-pressed="false">注册</button></div>
+      <form id="account-login" class="account-form" autocomplete="off">
+        <label for="login-user">用户名</label><input id="login-user" type="text" maxlength="24" autocapitalize="none" autocomplete="off" placeholder="输入演示用户名" required>
+        <label for="login-pass">密码</label><div class="pass-field"><input id="login-pass" type="password" maxlength="32" autocomplete="off" placeholder="输入演示密码" required><button type="button" class="show-pass" data-show-pass="login-pass">显示</button></div>
+        <p class="account-error" id="login-error" role="alert"></p>
+        <button class="account-primary" type="submit">登录</button>
+        <button type="button" class="account-text" id="fill-login">使用演示账号</button>
+        <p class="account-hint">演示账号：lab_demo · 密码：demo12345</p>
+        <p class="account-hint">忘记真实密码时，正式版将由管理员协助重置。</p>
+      </form>
+      <form id="account-register" class="account-form" autocomplete="off" hidden>
+        <label for="register-invite">注册邀请码</label><input id="register-invite" maxlength="24" autocomplete="off" autocapitalize="characters" placeholder="输入管理员邀请码" required>
+        <p class="account-hint">演示邀请码：LAB-DEMO</p>
+        <label for="register-user">用户名</label><input id="register-user" type="text" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="3–24 位字母、数字或下划线" required>
+        <label for="register-name">昵称</label><input id="register-name" type="text" maxlength="16" autocomplete="off" placeholder="朋友看到的称呼" required>
+        <label for="register-pass">演示密码</label><div class="pass-field"><input id="register-pass" type="password" maxlength="32" autocomplete="off" placeholder="请输入 demo12345" required><button type="button" class="show-pass" data-show-pass="register-pass">显示</button></div>
+        <p class="account-hint">预览仅接受 demo12345，不会保存任何密码。</p>
+        <p class="account-error" id="register-error" role="alert"></p>
+        <button class="account-primary" type="submit">创建演示账户</button>
+        <button type="button" class="account-text" id="fill-register">填入演示信息</button>
+      </form>
+    </div>
+    <div id="account-signed" hidden>
+      <div class="account-welcome"><div id="account-avatar" class="account-avatar">研</div><div><h2 id="account-name">研究所成员</h2><p id="account-username"></p><span class="account-role">普通成员 · 演示</span></div></div>
+      <button type="button" class="account-secondary" id="edit-profile">编辑个人资料</button>
+      <form id="account-edit" class="account-form" autocomplete="off" hidden>
+        <label for="edit-name">昵称</label><input id="edit-name" maxlength="16" autocomplete="off" required>
+        <label>头像颜色</label><div class="avatar-options" role="group" aria-label="头像颜色"><button type="button" data-avatar="purple" class="avatar-choice purple" aria-label="莫兰迪紫" aria-pressed="true">研</button><button type="button" data-avatar="rose" class="avatar-choice rose" aria-label="灰粉色" aria-pressed="false">研</button><button type="button" data-avatar="sage" class="avatar-choice sage" aria-label="灰绿色" aria-pressed="false">研</button><button type="button" data-avatar="blue" class="avatar-choice blue" aria-label="灰蓝色" aria-pressed="false">研</button></div>
+        <div class="account-actions"><button type="button" class="account-secondary" id="cancel-edit">取消</button><button type="submit" class="account-primary">保存资料</button></div>
+      </form>
+      <div class="account-state"><p>账号仅用于本次演示，不代表真实身份，也不会改变相册权限或同步账本。</p></div>
+      <button type="button" class="account-logout" id="account-logout">退出演示账户</button>
+    </div>
+    <p id="account-status" class="account-caption" role="status" aria-live="polite"></p>
+  </div><div class="info-card"><h2>数据存储</h2><p>相册使用原有设备权限；账本与种田记录保存在当前浏览器。</p></div><div class="info-card"><h2>安装与更新</h2><p>添加到桌面后可独立打开。共享相册需要联网。</p><button class="install-btn" data-install>安装指引</button></div><a class="blog-link" href="/">原网站 ↗</a></section>
 </main>
 <nav class="friends-nav" aria-label="应用导航">
   <button data-route="home" data-tab="home"><span data-icon="home"></span><span>首页</span></button>
@@ -32,5 +71,7 @@
   <button data-route="profile" data-tab="profile"><span data-icon="user"></span><span>我的</span></button>
 </nav>
 <dialog id="install-dialog"><h2>添加到手机桌面</h2><p>苹果：使用 Safari 打开，分享 → 添加到主屏幕。</p><p>安卓：使用支持安装的浏览器打开，菜单 → 安装应用或添加到主屏幕。</p><p>微信：可直接使用网页；如无法安装，请选择在系统浏览器打开。</p><button class="install-btn" id="close-install">知道了</button></dialog>
-<script src="/houttuynia/album.js?v=20261226-heic1"></script><script src="./friends.js?v=2"></script>
+<script src="/houttuynia/album.js?v=20261226-heic1"></script><script src="./friends.js?v=3"></script>
+<script src="./account-preview.js?v=3"></script>
 </body></html>
+

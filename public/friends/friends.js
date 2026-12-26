@@ -25,13 +25,14 @@ function render(){let next=location.hash.slice(1);if(!screens.includes(next))nex
  if(next==='ledger')frame.addEventListener('load',()=>{try{const d=frame.contentDocument;if(d?.querySelector('#toolbox')){const style=d.createElement('style');style.textContent='#toolbox{display:none!important}';d.head.append(style);const brand=d.querySelector('.brand b');if(brand)brand.textContent='鱼腥草研究所';}}catch{}});
  frame.src=frame.dataset.src;
  }
- window.scrollTo(0,0);
+ window.scrollTo(0,0);requestAnimationFrame(()=>{if(active===next)window.scrollTo(0,0)});
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-route]');if(b){location.hash=b.dataset.route;render()}});
-window.addEventListener('hashchange',render);render();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-route]');if(b){const route=b.dataset.route;if(!screens.includes(route))return;if(location.hash!=='#'+route)history.pushState(null,'','#'+route);render()}});
+window.addEventListener('hashchange',render);window.addEventListener('popstate',render);render();
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 async function install(){if(installPrompt){const p=installPrompt;installPrompt=null;await p.prompt()}else $('#install-dialog').showModal()}
 $('#install').addEventListener('click',install);document.querySelector('[data-install]').addEventListener('click',install);$('#close-install').addEventListener('click',()=>$('#install-dialog').close());
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('#install').hidden=true;
 if('serviceWorker'in navigator&&window.isSecureContext){const dir=new URL('./',location.href);navigator.serviceWorker.register(new URL('sw.js',dir),{scope:dir.pathname,updateViaCache:'none'}).catch(()=>{})}
 })()
+

@@ -20,3 +20,31 @@ body.friends-app,body.friends-app *{box-sizing:border-box}body.friends-app{margi
 @media(prefers-reduced-motion:reduce){.friends-app [data-screen]:not([hidden]){animation:none}.category-card,.feature{transition:none}}
 @media(min-width:760px){.category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.category-card{min-height:118px}.feature-list{max-width:580px}.friends-app main#friends-main{padding-top:40px}}
 @media(max-width:390px){.friends-top{padding-left:14px;padding-right:14px}.friends-brand{gap:7px}.friends-brand strong{font-size:16px}.friends-brand img{width:34px;height:34px}.friends-app main#friends-main{padding-left:16px;padding-right:16px}.category-card,.feature{padding:15px}.embedded{margin-left:-16px;margin-right:-16px}.page-heading h1{font-size:27px}}
+
+.account-preview{background:#fff;border:1px solid var(--friend-line);border-radius:20px;padding:18px;margin:16px 0 22px;overflow:hidden}
+.account-note{display:flex;align-items:center;gap:7px;color:#806b94;font-size:12px;font-weight:650;letter-spacing:.03em}
+.preview-indicator{width:7px;height:7px;background:#9e87ad;border-radius:50%}
+.account-caption{color:#83788c;font-size:12px;line-height:1.65;margin:9px 0 18px}
+.account-caption:empty,.account-error:empty{display:none}
+.account-welcome{display:flex;gap:14px;align-items:center;margin:23px 0}
+.account-welcome h2{font-size:20px;margin:0 0 5px;line-height:1.35;color:#40374a;overflow-wrap:anywhere}.account-welcome p{font-size:13px;margin:0;color:#80758a;overflow-wrap:anywhere}
+.account-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:#f2eef5;margin-bottom:20px}
+.account-switch button{border:0;background:transparent;color:#7f7389;padding:10px;border-radius:9px;font:inherit;font-size:14px;cursor:pointer}
+.account-switch button[aria-pressed=true]{background:#fff;color:#675378;font-weight:650;box-shadow:0 2px 6px #59496c0d}
+.account-form{display:flex;flex-direction:column;gap:9px}
+.account-form label{font-size:13px;color:#62566e;font-weight:600;margin-top:6px}
+.account-form input{width:100%;min-width:0;min-height:46px;padding:11px 12px;border:1px solid #e5ddea;border-radius:11px;background:#faf8fc;color:#3d3547;font:inherit;font-size:16px;outline-color:#a28ab3}
+.account-form input::placeholder{color:#9a90a2;font-size:13px}
+.pass-field{position:relative;display:flex;align-items:center}.pass-field input{padding-right:62px}.show-pass{position:absolute;right:8px;border:0;background:transparent;padding:9px;color:#7c6691;font-size:12px;cursor:pointer}
+.account-error{font-size:12px;color:#a34f64;margin:0;line-height:1.5}
+.account-primary,.account-secondary,.account-logout{display:block;width:100%;min-height:45px;padding:11px 12px;border-radius:11px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.account-primary{border:1px solid #78628b;background:#78628b;color:white;margin-top:8px}
+.account-secondary{background:#fff;color:#79668c;border:1px solid #ddd3e5}
+.account-text{border:0;background:transparent;color:#806b94;text-align:center;font-size:13px;padding:9px;cursor:pointer}
+.account-hint{font-size:12px;color:#887d92;line-height:1.5;margin:0}
+.account-state{margin:18px 0;background:#f6f3f8;border-radius:12px;padding:12px 14px;color:#80748a;font-size:12px;line-height:1.65}.account-state p{margin:0}
+.account-role{display:inline-block;background:#eee8f3;color:#7c6491;font-size:11px;border-radius:6px;padding:3px 7px;margin-top:7px}
+.account-avatar,.avatar-choice{background:#eee8f3;color:#816d94;border-radius:15px;display:grid;place-items:center;font-size:25px;font-weight:650;flex:none}.account-avatar{width:60px;height:60px}.avatar-choice{width:43px;height:43px;border:2px solid transparent;font-size:17px;cursor:pointer}.avatar-choice[aria-pressed=true]{outline:2px solid #88749c;outline-offset:2px}
+.account-avatar.rose,.avatar-choice.rose{background:#f2e7ea;color:#96758a}.account-avatar.sage,.avatar-choice.sage{background:#e5ede7;color:#6e8b78}.account-avatar.blue,.avatar-choice.blue{background:#e7eaf2;color:#747f9e}
+.avatar-options{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 12px}.account-actions{display:flex;gap:10px}.account-actions button{flex:1;margin:0}.account-logout{background:#fff;color:#8d657b;border:1px solid #eadfe5}
+@media(max-width:360px){.account-preview{padding:15px}.account-welcome h2{font-size:18px}}
