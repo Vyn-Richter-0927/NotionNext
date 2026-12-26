@@ -49,7 +49,7 @@ const ALBUM=(()=>{
        const d=await api('detail',{albumId:active});if(token!==version||!host())return
        album=d.album;usage=Number.isFinite(d.usage)?d.usage:null;limit=d.limit||800000000;photos=d.photos;sortPhotos()
        let buttons=album.deleting?(album.role==='owner'?'<button class="secondary" data-album="delete-album">继续删除相册</button>':''):(album.role==='owner'?'<button class="secondary" data-album="invite">邀请码</button><button class="secondary" data-album="edit">相册设置</button>':'<button class="secondary" data-album="leave">退出相册</button>')+'<button class="primary" data-album="upload">＋ 上传照片</button>'
-       host().innerHTML='<button class="plain album-back" data-album="back">‹ 所有相册</button><div class="album-head"><div><h1>'+e(album.name)+'</h1><p class="muted">'+e(album.description)+'</p><small class="muted">'+photos.length+' 张照片 · 创建于 '+dt(album.created)+'</small></div><div class="album-actions">'+buttons+'</div></div>'+bar()+(album.deleting?'<p class="muted">相册正在删除，请由管理员继续操作。</p>':'<input type="file" id="album-upload" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden><div class="album-toolbar"><span>全部照片 <button class="plain" data-album="refresh">刷新</button></span><label>排序 <select id="album-sort"><option value="new" '+(sort==='new'?'selected':'')+'>最新上传</option><option value="old" '+(sort==='old'?'selected':'')+'>最早上传</option></select></label></div><div id="album-drop" class="album-drop">'+(photos.length?'<div class="photo-grid">'+photos.map((p,i)=>'<button class="photo-card" data-album="photo" data-pid="'+e(p.id)+'" data-index="'+i+'" aria-label="查看第 '+(i+1)+' 张照片">'+thumb(p.thumb)+'</button>').join('')+'</div>':'<button class="album-upload-empty" data-album="upload"><span>▧</span><b>上传第一张照片</b><small>点击选择，或拖入照片</small></button>')+'</div>')
+       host().innerHTML='<button class="plain album-back" data-album="back">‹ 所有相册</button><div class="album-head"><div><h1>'+e(album.name)+'</h1><p class="muted">'+e(album.description)+'</p><small class="muted">'+photos.length+' 张照片 · 创建于 '+dt(album.created)+'</small></div><div class="album-actions">'+buttons+'</div></div>'+bar()+(album.deleting?'<p class="muted">相册正在删除，请由管理员继续操作。</p>':'<input type="file" id="album-upload" accept="image/*,.heic,.heif" multiple hidden><div class="album-toolbar"><span>全部照片 <button class="plain" data-album="refresh">刷新</button></span><label>排序 <select id="album-sort"><option value="new" '+(sort==='new'?'selected':'')+'>最新上传</option><option value="old" '+(sort==='old'?'selected':'')+'>最早上传</option></select></label></div><div id="album-drop" class="album-drop">'+(photos.length?'<div class="photo-grid">'+photos.map((p,i)=>'<button class="photo-card" data-album="photo" data-pid="'+e(p.id)+'" data-index="'+i+'" aria-label="查看第 '+(i+1)+' 张照片">'+thumb(p.thumb)+'</button>').join('')+'</div>':'<button class="album-upload-empty" data-album="upload"><span>▧</span><b>上传第一张照片</b><small>点击选择，或拖入照片</small></button>')+'</div>')
      }
      observeThumbs();
    }catch(ex){if(host()&&token===version)host().innerHTML='<div class="panel empty"><h2>暂时无法打开相册</h2><p class="muted">'+e(ex.message)+'</p><button class="secondary" data-album="back">返回相册列表 / 重试</button></div>'}
@@ -68,12 +68,56 @@ const ALBUM=(()=>{
  }
  const b64=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(blob)})
  const jpeg=(canvas,q)=>new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('照片转换失败。')),'image/jpeg',q))
+ // Detect actual bytes, not the unreliable MIME value returned by some phone pickers.
+ async function imageKind(file){
+   const h=new Uint8Array(await file.slice(0,256).arrayBuffer()),ascii=(i,n)=>String.fromCharCode(...h.slice(i,i+n))
+   if(h[0]===255&&h[1]===216&&h[2]===255)return 'image/jpeg'
+   if(h[0]===137&&ascii(1,3)==='PNG'&&h[4]===13&&h[5]===10&&h[6]===26&&h[7]===10)return 'image/png'
+   if(ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP')return 'image/webp'
+   if(['GIF87a','GIF89a'].includes(ascii(0,6)))return 'image/gif'
+   if(ascii(4,4)==='ftyp'){
+     const size=new DataView(h.buffer).getUint32(0),brands=[ascii(8,4)]
+     for(let i=16;i+4<=Math.min(size,h.length);i+=4)brands.push(ascii(i,4))
+     if(brands.some(b=>['avif','avis'].includes(b)))return 'image/avif'
+     if(brands.some(b=>['heic','heix','hevc','hevx','heim','heis','hevm','hevs','mif1','msf1','miaf','heif'].includes(b)))return 'image/heic'
+   }
+   throw Error('无法识别图片格式，请选择 JPG、PNG、WebP、GIF、AVIF 或 HEIC/HEIF 原图。')
+ }
+ function decodeImage(blob){
+   const url=URL.createObjectURL(blob),img=new Image()
+   return new Promise((resolve,reject)=>{
+     img.onload=()=>resolve({img,url})
+     img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('当前浏览器无法解码这张图片。'))}
+     img.src=url
+   })
+ }
+ let heicLoader
+ function withDeadline(promise,ms,message){
+   let timer
+   return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms)})]).finally(()=>clearTimeout(timer))
+ }
  async function normalize(file){
-   if(!['image/jpeg','image/png','image/webp','image/gif','image/avif'].includes(file.type))throw Error('不支持该图片格式。')
    if(file.size>20*1024*1024)throw Error('请选择 20 MB 以内的图片。')
-   const url=URL.createObjectURL(file)
+   const kind=await imageKind(file),blob=file.type===kind?file:new Blob([file],{type:kind})
+   let decoded
+   try{decoded=await decodeImage(blob)}catch(ex){
+     if(kind!=='image/heic')throw ex
+     // Native support varies between iOS, Android and WeChat. Decode locally as a fallback.
+     let heicTo
+     try{
+       if(!heicLoader)heicLoader=import('/houttuynia/vendor/heic-to/1.6.7/heic-to.min.js').catch(e=>{heicLoader=null;throw e})
+       ;({heicTo}=await withDeadline(heicLoader,30000,'HEIC 解码组件加载超时。'))
+     }catch{throw Error('HEIC 转换组件加载失败，请检查网络后重试。')}
+     try{
+       const converted=await withDeadline(heicTo({blob,type:'image/jpeg',quality:.98}),60000,'HEIC 转换超时。')
+       decoded=await decodeImage(converted)
+     }catch(ex){
+       if(ex?.message==='HEIC 转换超时。')throw Error('HEIC 转换超时，请重新打开相册或另存为 JPG。')
+       throw Error('HEIC/HEIF 图片解码失败。此照片可能采用特殊 HDR 编码；请用系统图库另存为 JPG 后重试。')
+     }
+   }
+   const {img,url}=decoded
    try{
-     const img=new Image();img.src=url;await img.decode()
      if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>80000000)throw Error('图片尺寸过大。')
      const draw=side=>{let c=document.createElement('canvas'),scale=Math.min(1,side/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);return c}
      // Exporting pixels rather than the input bytes removes GPS, camera and other EXIF metadata.
@@ -90,7 +134,7 @@ const ALBUM=(()=>{
  async function upload(files){
    if(busy||!active||!files.length)return
    let aid=active,name='';try{name=localStorage.getItem('ht_album_author')||''}catch{}
-   dialog('上传 '+files.length+' 张照片','<form id="album-upload-form" class="album-form"><label>上传者昵称<input name="author" required maxlength="30" value="'+e(name)+'"></label><p class="muted">自动去除定位等元数据、保留高清画质；下载的是处理后的照片。每张处理后最多 2 MB。</p><div class="album-form-actions"><button class="primary" type="submit">确认上传</button></div><p id="album-upload-status" role="status"></p></form>')
+   dialog('上传 '+files.length+' 张照片','<form id="album-upload-form" class="album-form"><label>上传者昵称<input name="author" required maxlength="30" value="'+e(name)+'"></label><p class="muted">支持常见图片及 HEIC/HEIF，本地转换并去除定位等元数据；HDR 色彩可能变化。每张处理后最多 2 MB。</p><div class="album-form-actions"><button class="primary" type="submit">确认上传</button></div><p id="album-upload-status" role="status"></p></form>')
    $('#album-upload-form').addEventListener('submit',async ev=>{
      ev.preventDefault();if(busy)return;busy=true
      let form=ev.target,author=new FormData(form).get('author').trim()

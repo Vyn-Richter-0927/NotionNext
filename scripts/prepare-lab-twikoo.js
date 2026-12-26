@@ -25,3 +25,5 @@ try {
 } finally {
   fs.rmSync(temp, { recursive: true, force: true })
 }
+
+require('./prepare-lab-heic.js')
