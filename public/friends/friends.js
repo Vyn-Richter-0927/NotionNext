@@ -16,13 +16,13 @@ document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML='<svg viewBox="
 const screens=Array.from(document.querySelectorAll('[data-screen]'),e=>e.id);let active='',albumReady=false,installPrompt;
 const parents={shared:'shared',albums:'shared',tools:'tools',life:'tools',games:'tools',ledger:'tools',farm:'tools'};
 function render(){let next=location.hash.slice(1);if(!screens.includes(next))next='home';
- if(active===next)return;if(active==='albums'&&next!=='albums'&&typeof ALBUM!=='undefined'){ALBUM.leavePage();$('#album-host').replaceChildren();albumReady=false}active=next;
+ if(active===next)return;if(active==='ledger'&&next!=='ledger'){$('#ledger iframe').removeAttribute('src')}if(active==='albums'&&next!=='albums'&&typeof ALBUM!=='undefined'){ALBUM.leavePage();$('#album-host').replaceChildren();albumReady=false}active=next;
  for(const id of screens)document.getElementById(id).hidden=id!==next;
  const tab=parents[next]||next;
  document.querySelectorAll('[data-tab]').forEach(el=>{el.classList.toggle('active',el.dataset.tab===tab);if(el.dataset.tab===tab)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
  if(next==='albums'&&!albumReady){if(typeof ALBUM!=='undefined'){$('#album-host').innerHTML=ALBUM.root();ALBUM.render();albumReady=true}else $('#album-host').textContent='相册需要联网后重新打开。'}
  const frame=$('#'+next+' iframe');if(frame&&!frame.hasAttribute('src')){
- if(next==='ledger')frame.addEventListener('load',()=>{try{const d=frame.contentDocument;if(d?.querySelector('#toolbox')){const style=d.createElement('style');style.textContent='#toolbox{display:none!important}';d.head.append(style);const brand=d.querySelector('.brand b');if(brand)brand.textContent='鱼腥草研究所';}}catch{}});
+ if(next==='ledger'&&!frame.dataset.bound){frame.dataset.bound='1';frame.addEventListener('load',()=>{try{const d=frame.contentDocument;if(d?.querySelector('#toolbox')){const style=d.createElement('style');style.textContent='#toolbox{display:none!important}';d.head.append(style);const brand=d.querySelector('.brand b');if(brand)brand.textContent='鱼腥草研究所';}}catch{}})}
  frame.src=frame.dataset.src;
  }
  window.scrollTo(0,0);requestAnimationFrame(()=>{if(active===next)window.scrollTo(0,0)});
@@ -35,5 +35,6 @@ $('#install').addEventListener('click',install);document.querySelector('[data-in
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('#install').hidden=true;
 if('serviceWorker'in navigator&&window.isSecureContext){const dir=new URL('./',location.href);navigator.serviceWorker.register(new URL('sw.js',dir),{scope:dir.pathname,updateViaCache:'none'}).catch(()=>{})}
 })()
+
 
 
