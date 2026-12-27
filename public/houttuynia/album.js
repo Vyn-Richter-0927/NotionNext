@@ -4,6 +4,7 @@ const ALBUM=(()=>{
  const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
  const dt=v=>new Date(v).toLocaleDateString('zh-CN',{year:'numeric',month:'short',day:'numeric'})
  let active=null,album=null,photos=[],sort='new',version=0,feedback='',busy=false,photoIndex=0,photoURL='',photoVersion=0,usage=null,limit=800000000,refreshedAt=0,knownAlbums=[],thumbObserver=null,account=null,migrationReady=false,legacy=[],settingsData=null
+ let interaction=null,replyTarget=null,commentAttempt=null,socialBusy=false
  const inApp=()=>!!document.querySelector('.friends-app')
  const root=()=>'<div id="album-root" class="album-root">'+loadingShell(false)+'</div>'
  const host=()=>$('#album-root')
@@ -38,7 +39,7 @@ const ALBUM=(()=>{
    d.innerHTML='<div class="dialog-header"><h2>'+e(title)+'</h2><button class="icon-button" aria-label="关闭" data-album="close">×</button></div>'+body
    if(!d.open)d.showModal()
  }
- function close(){let d=$('#album-modal');if(d?.open)d.close();++photoVersion;photoURL=''}
+ function close(){let d=$('#album-modal');if(d?.open)d.close();if(d&&!d.open)d.replaceChildren();++photoVersion;photoURL='';interaction=null;replyTarget=null;commentAttempt=null;socialBusy=false}
  async function render(){
    const token=++version;if(!host())return
    thumbObserver?.disconnect();thumbObserver=null;host().innerHTML=loadingShell(!!active);
@@ -176,11 +177,47 @@ const ALBUM=(()=>{
    }
    busy=false;close();say('已上传 '+added+' 张。'+errors.join('；'));render()
  }
+ const socialShell=()=>migrationReady&&account?'<section class="photo-interaction" id="photo-interaction" aria-label="照片互动"><p class="muted" id="interaction-status" role="status" aria-live="polite">正在加载互动…</p><div id="interaction-content" hidden><div class="interaction-toolbar"><button class="photo-like" type="button" data-album="like" aria-pressed="false"><span class="like-icon" aria-hidden="true">♡</span><span id="photo-like-count">0</span><span id="photo-like-label">点赞</span></button><h3 id="comment-count">评论</h3><button class="plain interaction-refresh" type="button" data-album="refresh-interactions">刷新</button></div><div id="photo-comments" class="photo-comments"></div><form id="photo-comment-form" class="comment-compose"><div id="comment-reply" class="comment-reply" hidden><span id="comment-reply-label"></span><button type="button" class="plain" data-album="cancel-reply" aria-label="取消回复">×</button></div><label class="interaction-sr" for="photo-comment-input">文字评论</label><div class="compose-row"><textarea id="photo-comment-input" name="body" rows="2" maxlength="300" placeholder="说点什么…" required></textarea><button type="submit" class="primary">发送</button></div></form></div></section>':'<p class="muted photo-interaction">使用账户加入或绑定相册后，即可点赞和评论。</p>'
+ function currentInteraction(seq){return seq===photoVersion&&!!$('#album-modal')?.open&&!!$('#photo-interaction')}
+ function interactionStatus(message){const el=$('#interaction-status');if(el)el.textContent=message}
+ function setSocialBusy(value){socialBusy=value;for(const el of $('#interaction-content')?.querySelectorAll('button')||[])el.disabled=value;const input=$('#photo-comment-input');if(input)input.readOnly=value}
+ function renderSocial(data,seq){
+   if(!currentInteraction(seq))return
+   interaction=data;const content=$('#interaction-content')
+   if(!data?.available){content.hidden=true;interactionStatus('点赞和评论功能正在等待数据库升级。');return}
+   content.hidden=false;interactionStatus('')
+   const like=$('[data-album="like"]');like.setAttribute('aria-pressed',String(data.liked));like.querySelector('.like-icon').textContent=data.liked?'♥':'♡';$('#photo-like-count').textContent=String(data.likes);$('#photo-like-label').textContent=data.liked?'已赞':'点赞'
+   $('#comment-count').textContent='评论 '+data.comments.length
+   $('#photo-comments').innerHTML=data.comments.length?data.comments.map(c=>'<article class="photo-comment"><div class="comment-avatar" aria-hidden="true">'+e(Array.from(c.nickname||'友')[0]||'友')+'</div><div class="comment-detail"><div class="comment-meta"><strong>'+e(c.nickname)+'</strong><time datetime="'+e(c.createdAt)+'">'+dt(c.createdAt)+'</time></div><p class="comment-body">'+(c.replyTo?'<span class="reply-to">回复 '+e(c.replyTo)+'：</span>':'')+e(c.body)+'</p><div class="comment-actions"><button type="button" class="plain" data-album="reply-comment" data-id="'+e(c.id)+'">回复</button>'+(c.canDelete?'<button type="button" class="plain comment-delete" data-album="delete-comment" data-id="'+e(c.id)+'">删除</button>':'')+'</div></div></article>').join(''):'<p class="muted comment-empty">暂无评论，留下第一条吧。</p>'
+   if(replyTarget&&!data.comments.some(c=>c.id===replyTarget.id))clearReply()
+   setSocialBusy(socialBusy)
+ }
+ function clearReply(){replyTarget=null;commentAttempt=null;const el=$('#comment-reply');if(el)el.hidden=true;const input=$('#photo-comment-input');if(input)input.placeholder='说点什么…'}
+ function chooseReply(id){const c=interaction?.comments?.find(x=>x.id===id);if(!c)return;replyTarget={id:c.id,nickname:c.nickname};commentAttempt=null;$('#comment-reply-label').textContent='回复 '+c.nickname;$('#comment-reply').hidden=false;$('#photo-comment-input').placeholder='写下回复…';$('#photo-comment-input').focus()}
+ function makeCommentId(){
+   if(crypto.randomUUID)return crypto.randomUUID()
+   const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128
+   const h=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')
+   return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-')
+ }
+ async function socialRequest(operation,extra={}){
+   const seq=photoVersion,p=photos[photoIndex],aid=active
+   if(!currentInteraction(seq)||!p||socialBusy)return
+   setSocialBusy(true);interactionStatus(operation==='read'?'正在加载互动…':'')
+   try{
+    const data=await api('interaction',{albumId:aid,photoId:p.id,operation,...extra})
+    if(!currentInteraction(seq))return
+    renderSocial(data,seq)
+    if(operation==='comment'){const input=$('#photo-comment-input');if(input)input.value='';clearReply()}
+   }catch(ex){if(currentInteraction(seq)){interactionStatus(ex.message);if(!interaction){$('#interaction-status').insertAdjacentHTML('beforeend',' <button class="plain" type="button" data-album="refresh-interactions">重试</button>')}}}
+   finally{if(currentInteraction(seq))setSocialBusy(false)}
+ }
  async function showPhoto(n){
    if(!photos.length)return
    photoIndex=(n+photos.length)%photos.length;const p=photos[photoIndex],seq=++photoVersion
-   photoURL=''
-   dialog('照片 '+(photoIndex+1)+' / '+photos.length,'<div class="album-lightbox"><p class="album-photo-pending">正在加载高清照片…</p></div><div class="photo-nav"><button class="secondary" data-album="prev" '+(photos.length===1?'disabled':'')+'>‹ 上一张</button><span>'+e(p.author)+' · '+dt(p.created)+'</span><button class="secondary" data-album="next" '+(photos.length===1?'disabled':'')+'>下一张 ›</button></div><form id="album-caption" class="album-form"><label>备注'+(p.editable?'<input name="caption" maxlength="120" value="'+e(p.caption)+'" placeholder="添加这张照片的备注">':'<span class="muted">'+e(p.caption||'暂无备注')+'</span>')+'</label><div class="album-form-actions photo-buttons">'+(p.editable?'<button class="danger-text" type="button" data-album="delete-photo">删除</button>':'')+(album.role==='owner'?'<button class="secondary" type="button" data-album="cover">设为封面</button>':'')+'<button class="secondary" type="button" data-album="download" disabled>下载高清照片</button>'+(p.editable?'<button class="primary" type="submit">保存备注</button>':'')+'</div><p class="danger-text form-error" role="alert"></p></form>')
+   photoURL='';interaction=null;replyTarget=null;commentAttempt=null;socialBusy=false
+   dialog('照片 '+(photoIndex+1)+' / '+photos.length,'<div class="album-lightbox"><p class="album-photo-pending">正在加载高清照片…</p></div><div class="photo-nav"><button class="secondary" data-album="prev" '+(photos.length===1?'disabled':'')+'>‹ 上一张</button><span>'+e(p.author)+' · '+dt(p.created)+'</span><button class="secondary" data-album="next" '+(photos.length===1?'disabled':'')+'>下一张 ›</button></div><form id="album-caption" class="album-form"><label>备注'+(p.editable?'<input name="caption" maxlength="120" value="'+e(p.caption)+'" placeholder="添加这张照片的备注">':'<span class="muted">'+e(p.caption||'暂无备注')+'</span>')+'</label><div class="album-form-actions photo-buttons">'+(p.editable?'<button class="danger-text" type="button" data-album="delete-photo">删除</button>':'')+(album.role==='owner'?'<button class="secondary" type="button" data-album="cover">设为封面</button>':'')+'<button class="secondary" type="button" data-album="download" disabled>下载高清照片</button>'+(p.editable?'<button class="primary" type="submit">保存备注</button>':'')+'</div><p class="danger-text form-error" role="alert"></p></form>'+socialShell())
+   if(migrationReady&&account)socialRequest('read')
    // Reuse the already decoded thumbnail pixels; do not re-fetch it from private storage.
    const loaded=Array.from(host()?.querySelectorAll('.photo-card')||[]).find(c=>c.dataset.pid===p.id)?.querySelector('img');
    if(loaded?.complete&&loaded.naturalWidth){try{
@@ -221,6 +258,11 @@ const ALBUM=(()=>{
     else if(a==='rotate')confirmAction('重置邀请码','旧邀请码将失效，所有普通成员必须使用新邀请码重新加入。已加载到设备上的照片无法远程收回；之后的图片请求将重新验证权限。','confirm-rotate')
     else if(a==='confirm-rotate')inviteUI((await api('rotate',fields)).code)
     else if(a==='upload')$('#album-upload')?.click();else if(a==='photo')showPhoto(+b.dataset.index);else if(a==='prev')showPhoto(photoIndex-1);else if(a==='next')showPhoto(photoIndex+1)
+    else if(a==='like'){if(interaction?.available)await socialRequest(interaction.liked?'unlike':'like')}
+    else if(a==='refresh-interactions')await socialRequest('read')
+    else if(a==='reply-comment')chooseReply(b.dataset.id)
+    else if(a==='cancel-reply')clearReply()
+    else if(a==='delete-comment'){if(confirm('删除这条评论？已有回复会继续保留。'))await socialRequest('delete-comment',{commentId:b.dataset.id})}
     else if(a==='download')await download()
     else if(a==='cover'){await api('cover',{...fields,photoId:p.id});close();say('已设为封面。');render()}
     else if(a==='delete-photo')confirmAction('删除照片','将从相册永久删除该照片。','confirm-delete-photo')
@@ -232,7 +274,15 @@ const ALBUM=(()=>{
    }catch(ex){close();say(ex.message)}finally{if(mutation)busy=false}
  })
  document.addEventListener('submit',async ev=>{
-   const f=ev.target;if(!['album-form','album-join','album-caption'].includes(f.id))return
+   const f=ev.target;
+   if(f.id==='photo-comment-form'){
+    ev.preventDefault();if(socialBusy||!interaction?.available)return
+    const body=$('#photo-comment-input').value.trim(),replyTo=replyTarget?.id||null
+    if(!body||Array.from(body).length>300){interactionStatus('请填写 1–300 字的评论。');return}
+    try{if(!commentAttempt||commentAttempt.body!==body||commentAttempt.replyTo!==replyTo)commentAttempt={commentId:makeCommentId(),body,replyTo};await socialRequest('comment',commentAttempt)}catch(ex){interactionStatus(ex.message)}
+    return
+   }
+   if(!['album-form','album-join','album-caption'].includes(f.id))return
    ev.preventDefault();const d=Object.fromEntries(new FormData(f)),submit=f.querySelector('[type=submit]');if(!submit)return;submit.disabled=true
    try{
     if(f.id==='album-form'){const r=await api(f.dataset.mode,{albumId:active,name:d.name,description:d.description,admin:d.admin});if(r.id)active=r.id;close();say('相册已保存。');render()}
@@ -245,7 +295,7 @@ const ALBUM=(()=>{
  document.addEventListener('dragleave',ev=>{const d=ev.target.closest('#album-drop');if(d&&!d.contains(ev.relatedTarget))d.classList.remove('dragging')})
  document.addEventListener('drop',ev=>{const d=ev.target.closest('#album-drop');if(d){ev.preventDefault();d.classList.remove('dragging');upload([...ev.dataTransfer.files])}})
  document.addEventListener('keydown',ev=>{if($('#album-modal')?.open&&$('#album-caption')&&!ev.target.matches('input,textarea')&&!busy){if(ev.key==='ArrowLeft')showPhoto(photoIndex-1);if(ev.key==='ArrowRight')showPhoto(photoIndex+1)}})
- document.addEventListener('cancel',ev=>{if(ev.target.id==='album-modal'&&busy)ev.preventDefault()},true)
+ document.addEventListener('cancel',ev=>{if(ev.target.id==='album-modal'){if(busy)ev.preventDefault();else{ev.preventDefault();close()}}},true)
  function leavePage(){++version;thumbObserver?.disconnect();thumbObserver=null;if(!busy)close();active=null;album=null;photos=[];knownAlbums=[];feedback='';account=null;legacy=[];migrationReady=false;settingsData=null}
  return {root,render,leavePage}
 })()
