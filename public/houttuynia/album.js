@@ -3,11 +3,12 @@ const ALBUM=(()=>{
  const $=s=>document.querySelector(s)
  const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
  const dt=v=>new Date(v).toLocaleDateString('zh-CN',{year:'numeric',month:'short',day:'numeric'})
- let active=null,album=null,photos=[],sort='new',version=0,feedback='',busy=false,photoIndex=0,photoURL='',photoVersion=0,usage=null,limit=800000000,refreshedAt=0,knownAlbums=[],thumbObserver=null
+ let active=null,album=null,photos=[],sort='new',version=0,feedback='',busy=false,photoIndex=0,photoURL='',photoVersion=0,usage=null,limit=800000000,refreshedAt=0,knownAlbums=[],thumbObserver=null,account=null,migrationReady=false,legacy=[],settingsData=null
+ const inApp=()=>!!document.querySelector('.friends-app')
  const root=()=>'<div id="album-root" class="album-root">'+loadingShell(false)+'</div>'
  const host=()=>$('#album-root')
  const api=async(action,fields={})=>{
-   const res=await fetch('/api/houttuynia/albums',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})})
+   const res=await fetch('/api/houttuynia/albums',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...(action==='list'?{v2:true}:migrationReady?{v2:true,expectedAccount:account?.id||null}:{}),...fields})})
    let data;try{data=await res.json()}catch{throw Error('云端相册暂时不可用。')}
    if(!res.ok)throw Error(data.error||'操作未完成，请重试。')
    return data
@@ -31,7 +32,7 @@ const ALBUM=(()=>{
   photos.forEach((p,i)=>{const c=cards.get(p.id);if(c){c.dataset.index=i;c.setAttribute('aria-label','查看第 '+(i+1)+' 张照片');fragment.append(c)}});
   grid.append(fragment);
  }
- const bar=()=>'<div class="album-notice"><span>私密相册</span><p>仅加入相册的设备可浏览和上传。照片在上传时去除 EXIF 等元数据并压缩；全部相册共享 800 MB 存储上限。</p></div>'+(usage!==null?'<p class="muted" style="font-size:13px">照片存储占用约 '+(usage/1000000).toFixed(1)+' / '+(limit/1000000)+' MB（仅管理员可见）</p>':'')+'<div id="album-feedback" class="album-feedback" role="status" aria-live="polite">'+e(feedback)+'</div>'
+ const bar=()=>'<div class="album-notice"><span>私密相册</span><p>'+(migrationReady?'仅相册成员可浏览和上传。':'仅加入相册的设备可浏览和上传。')+'照片上传时会去除定位等元数据并压缩。</p></div>'+(usage!==null?'<p class="muted" style="font-size:13px">照片存储占用约 '+(usage/1000000).toFixed(1)+' / '+(limit/1000000)+' MB（仅管理员可见）</p>':'')+'<div id="album-feedback" class="album-feedback" role="status" aria-live="polite">'+e(feedback)+'</div>'
  function dialog(title,body){
    let d=$('#album-modal');if(!d){d=document.createElement('dialog');d.id='album-modal';d.className='album-modal';document.body.append(d)}
    d.innerHTML='<div class="dialog-header"><h2>'+e(title)+'</h2><button class="icon-button" aria-label="关闭" data-album="close">×</button></div>'+body
@@ -43,26 +44,41 @@ const ALBUM=(()=>{
    thumbObserver?.disconnect();thumbObserver=null;host().innerHTML=loadingShell(!!active);
    try{
      if(!active){
-       const {albums,usage:used,limit:max}=await api('list');if(token!==version||!host())return;usage=Number.isFinite(used)?used:null;limit=max||800000000;knownAlbums=albums
-       host().innerHTML='<div class="album-head"><div><h1>共享相册</h1><p class="muted">保存共同的回忆。</p></div><div class="album-actions"><button class="secondary" data-album="join">加入相册</button><button class="primary" data-album="new">＋ 创建相册</button></div></div>'+bar()+'<div class="album-list">'+albums.map(a=>'<button class="album-card" data-album="open" data-id="'+e(a.id)+'"><div class="album-cover">'+thumb(a.thumb)+'<span class="album-count">'+a.count+' 张</span></div><div class="album-info"><h2>'+e(a.name)+'</h2><p>'+e(a.description)+'</p><small>'+dt(a.created)+(a.role==='owner'?' · 管理员':'')+'</small></div></button>').join('')+'<button class="album-add" data-album="new"><span>＋</span><b>创建新相册</b></button></div>'
+       const d=await api('list');if(token!==version||!host())return;const {albums,usage:used,limit:max}=d;account=d.account||null;migrationReady=!!d.migrationReady;legacy=d.legacy||[];usage=Number.isFinite(used)?used:null;limit=max||800000000;knownAlbums=albums
+       host().innerHTML='<div class="album-head"><div><h1>共享相册</h1><p class="muted">保存共同的回忆。</p></div><div class="album-actions"><button class="secondary" data-album="join">加入相册</button><button class="primary" data-album="new">＋ 创建相册</button></div></div>'+bar()+(!migrationReady?'<p class="muted">账户相册即将开放，旧相册仍可正常使用。</p>':inApp()&&!account?'<p class="muted">登录后即可创建、加入并在不同设备同步相册。</p><button class="secondary" data-album="login">登录账户</button>':'')+'<div class="album-list">'+albums.map(a=>'<button class="album-card" data-album="open" data-id="'+e(a.id)+'"><div class="album-cover">'+thumb(a.thumb)+'<span class="album-count">'+a.count+' 张</span></div><div class="album-info"><h2>'+e(a.name)+'</h2><p>'+e(a.description)+'</p><small>'+dt(a.created)+(a.role==='owner'?' · 管理员':'')+'</small></div></button>').join('')+(albums.length?'':'<p class="muted">暂无相册，创建或加入一个相册吧。</p>')+'</div>'+legacySection()
      }else{
        const d=await api('detail',{albumId:active});if(token!==version||!host())return
        album=d.album;usage=Number.isFinite(d.usage)?d.usage:null;limit=d.limit||800000000;photos=d.photos;sortPhotos()
-       let buttons=album.deleting?(album.role==='owner'?'<button class="secondary" data-album="delete-album">继续删除相册</button>':''):(album.role==='owner'?'<button class="secondary" data-album="invite">邀请码</button><button class="secondary" data-album="edit">相册设置</button>':'<button class="secondary" data-album="leave">退出相册</button>')+'<button class="primary" data-album="upload">＋ 上传照片</button>'
-       host().innerHTML='<button class="plain album-back" data-album="back">‹ 所有相册</button><div class="album-head"><div><h1>'+e(album.name)+'</h1><p class="muted">'+e(album.description)+'</p><small class="muted">'+photos.length+' 张照片 · 创建于 '+dt(album.created)+'</small></div><div class="album-actions">'+buttons+'</div></div>'+bar()+(album.deleting?'<p class="muted">相册正在删除，请由管理员继续操作。</p>':'<input type="file" id="album-upload" accept="image/*,.heic,.heif" multiple hidden><div class="album-toolbar"><span>全部照片 <button class="plain" data-album="refresh">刷新</button></span><label>排序 <select id="album-sort"><option value="new" '+(sort==='new'?'selected':'')+'>最新上传</option><option value="old" '+(sort==='old'?'selected':'')+'>最早上传</option></select></label></div><div id="album-drop" class="album-drop">'+(photos.length?'<div class="photo-grid">'+photos.map((p,i)=>'<button class="photo-card" data-album="photo" data-pid="'+e(p.id)+'" data-index="'+i+'" aria-label="查看第 '+(i+1)+' 张照片">'+thumb(p.thumb)+'</button>').join('')+'</div>':'<button class="album-upload-empty" data-album="upload"><span>▧</span><b>上传第一张照片</b><small>点击选择，或拖入照片</small></button>')+'</div>')
+       let buttons=album.deleting?(album.role==='owner'?'<button class="secondary" data-album="delete-album">继续删除相册</button>':''):(album.role==='owner'?(migrationReady?'<button class="secondary" data-album="settings">相册设置</button>':'<button class="secondary" data-album="invite">邀请码</button><button class="secondary" data-album="edit">相册设置</button>'):'<button class="secondary" data-album="leave">退出相册</button>')+'<button class="primary" data-album="upload">＋ 上传照片</button>'
+       host().innerHTML='<button class="plain album-back" data-album="back">‹ 所有相册</button><div class="album-head"><div><h1>'+e(album.name)+'</h1><p class="muted">'+e(album.description)+'</p><small class="muted">'+photos.length+' 张照片 · 创建于 '+dt(album.created)+'</small></div><div class="album-actions">'+buttons+'</div></div>'+bar()+(album.deleting?'<p class="muted">相册正在删除，请由管理员继续操作。</p>':'<input type="file" id="album-upload" accept="image/*,.heic,.heif" multiple hidden><div class="album-toolbar"><span>全部照片 <button class="plain" data-album="refresh">刷新</button></span><label>排序 <select id="album-sort"><option value="new" '+(sort==='new'?'selected':'')+'>最新上传</option><option value="old" '+(sort==='old'?'selected':'')+'>最早上传</option></select></label></div><div id="album-drop" class="album-drop">'+(photos.length?'<div class="photo-grid">'+photos.map((p,i)=>'<button class="photo-card" data-album="photo" data-pid="'+e(p.id)+'" data-index="'+i+'" aria-label="查看第 '+(i+1)+' 张照片">'+thumb(p.thumb)+'</button>').join('')+'</div>':'<button class="album-upload-empty" data-album="upload"><span>▧</span><b>上传第一张照片</b><small>'+(migrationReady&&account?'选择后自动上传':'点击选择，或拖入照片')+'</small></button>')+'</div>')
      }
      observeThumbs();
+     if(!active&&account&&migrationReady&&inApp()){try{const intent=sessionStorage.getItem('ht_album_return');sessionStorage.removeItem('ht_album_return');if(intent==='join')join();if(intent==='create')newAlbum()}catch{}}
    }catch(ex){if(host()&&token===version)host().innerHTML='<div class="panel empty"><h2>暂时无法打开相册</h2><p class="muted">'+e(ex.message)+'</p><button class="secondary" data-album="back">返回相册列表 / 重试</button></div>'}
  }
+ function legacySection(){
+   if(!legacy.length)return '';
+   return '<section class="panel" style="margin-top:18px"><h2>本机旧相册</h2><p class="muted">选择绑定后，这台设备的旧相册权限和自己上传的照片将转到当前账户；其他成员不受影响。</p>'+legacy.map(a=>'<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid #ece8ef"><div><strong>'+e(a.name)+'</strong><p class="muted">'+(a.role==='owner'?'管理员':'成员')+' · '+a.count+' 张</p></div><button class="secondary" data-album="claim" data-id="'+e(a.id)+'">绑定到账户</button></div>').join('')+'</section>'
+ }
+ function login(intent='list'){if(inApp()){try{sessionStorage.setItem('ht_album_return',intent)}catch{}location.hash='profile'}else location.href='/friends/app#profile'}
+ function needLogin(intent){if(migrationReady&&inApp()&&!account){login(intent);return true}return false}
  function newAlbum(edit=false){
-   dialog(edit?'相册设置':'创建相册','<form id="album-form" class="album-form" data-mode="'+(edit?'edit':'create')+'"><label>相册名称<input name="name" maxlength="40" required value="'+e(edit?album.name:'')+'" placeholder="例如：周末聚会"></label><label>简介（可选）<textarea name="description" maxlength="160" rows="3">'+e(edit?album.description:'')+'</textarea></label>'+(edit?'':'<label>管理员口令<input name="admin" required type="password" autocomplete="off" maxlength="256" placeholder="仅管理员可以创建相册"></label>')+'<div class="album-form-actions">'+(edit?'<button type="button" class="danger-text" data-album="delete-album">删除相册</button>':'')+'<button class="primary" type="submit">'+(edit?'保存修改':'创建相册')+'</button></div><p class="danger-text form-error" role="alert"></p></form>')
+   if(!edit&&needLogin('create'))return;
+   dialog(edit?'相册设置':'创建相册','<form id="album-form" class="album-form" data-mode="'+(edit?'edit':'create')+'"><label>相册名称<input name="name" maxlength="40" required value="'+e(edit?album.name:'')+'" placeholder="例如：周末聚会"></label><label>简介（可选）<textarea name="description" maxlength="160" rows="3">'+e(edit?album.description:'')+'</textarea></label>'+(edit||migrationReady&&account?'':'<label>管理员口令<input name="admin" required type="password" autocomplete="off" maxlength="256" placeholder="仅管理员可以创建相册"></label>')+'<div class="album-form-actions">'+(edit?'<button type="button" class="danger-text" data-album="delete-album">删除相册</button>':'')+'<button class="primary" type="submit">'+(edit?'保存修改':'创建相册')+'</button></div><p class="danger-text form-error" role="alert"></p></form>')
  }
  function join(){
-   dialog('加入相册','<form id="album-join" class="album-form"><label>相册邀请码<input name="code" required maxlength="40" autocomplete="off" placeholder="向相册管理员索取"></label><details><summary>管理员恢复（可选）</summary><label>管理员口令<input name="admin" type="password" maxlength="256" autocomplete="off"></label><p class="muted">换设备后，管理员可用邀请码与管理员口令恢复管理权限。</p></details><div class="album-form-actions"><button class="primary" type="submit">加入</button></div><p class="danger-text form-error" role="alert"></p></form>')
+   if(needLogin('join'))return;
+   dialog('加入相册','<form id="album-join" class="album-form"><label>相册邀请码<input name="code" required maxlength="40" autocomplete="off" placeholder="向相册管理员索取"></label>'+(migrationReady&&account?'':'<details><summary>旧相册管理员恢复（可选）</summary><label>管理员口令<input name="admin" type="password" maxlength="256" autocomplete="off"></label><p class="muted">仅适用于尚未升级的旧相册。</p></details>')+'<div class="album-form-actions"><button class="primary" type="submit">加入</button></div><p class="danger-text form-error" role="alert"></p></form>')
  }
  function inviteUI(code){
    dialog('邀请朋友','<div class="album-invite"><p class="muted">将专属邀请码私下发送给朋友，他们可浏览并上传照片。</p><code id="album-code">'+e(code)+'</code><button class="primary" data-album="copy">复制邀请码</button><button class="danger-text" data-album="rotate">重置邀请码并移除所有访客</button><p class="muted">请勿公开分享邀请码。</p></div>')
  }
+ async function settings(){
+   settingsData=await api('settings',{albumId:active})
+   const rows=settingsData.members.map(m=>'<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #ece8ef"><div><strong>'+e(m.nickname)+'</strong><small class="muted"> · '+(m.role==='owner'?'管理员':'成员')+(m.self?'（你）':'')+(m.enabled?'':' · 已暂停')+'</small></div>'+(m.role==='member'&&!m.self?'<button type="button" class="danger-text" data-album="remove-member" data-id="'+e(m.id)+'">移除</button>':'')+'</div>').join('')
+   dialog('相册设置','<form id="album-form" class="album-form" data-mode="edit"><label>相册名称<input name="name" maxlength="40" required value="'+e(album.name)+'"></label><label>简介（可选）<textarea name="description" maxlength="160" rows="2">'+e(album.description)+'</textarea></label><button type="submit" class="primary">保存修改</button><p class="danger-text form-error" role="alert"></p></form><hr><h3>邀请朋友</h3><div class="album-invite"><code id="album-code">'+e(settingsData.code)+'</code><button class="secondary" data-album="copy-stay">复制邀请码</button><button class="danger-text" data-album="rotate-only">更换邀请码</button></div><h3>成员 · '+settingsData.members.length+'</h3>'+rows+'<p class="muted">移除单个成员会更新邀请码，不影响其他成员。已下载的照片无法收回。</p><button class="danger-text" data-album="delete-album">删除相册</button><p id="settings-feedback" role="status"></p>')
+ }
+ let targetMember=null,targetClaim=null
  function confirmAction(title,description,action){
    dialog(title,'<p class="muted">'+e(description)+'</p><div class="album-form-actions"><button class="secondary" data-album="close">取消</button><button class="delete-button" data-album="'+action+'">确认</button></div>')
  }
@@ -134,6 +150,7 @@ const ALBUM=(()=>{
  async function upload(files){
    if(busy||!active||!files.length)return
    let aid=active,name='',identity=null;busy=true;
+   if(migrationReady&&account){identity=account;return uploadSelected(files,aid,identity,null)}
    try{identity=(await api('upload-identity',{albumId:aid})).account}catch(ex){say(ex.message);return}finally{busy=false}
    if(active!==aid)return;
    if(!identity)try{name=localStorage.getItem('ht_album_author')||''}catch{}
@@ -145,13 +162,19 @@ const ALBUM=(()=>{
      if(!author){busy=false;return}
      form.querySelector('button[type=submit]').disabled=true
      if(!identity)try{localStorage.setItem('ht_album_author',author)}catch{}
-     let added=0,errors=[]
-     for(let i=0;i<files.length;i++){
-       const status=$('#album-upload-status');if(status)status.textContent='正在处理 '+(i+1)+' / '+files.length
-       try{const image=await normalize(files[i]);await api('upload',{albumId:aid,...(identity?{accountId:identity.id}:{author}),...image});added++}catch(ex){errors.push('第 '+(i+1)+' 张：'+ex.message);if(/容量已满|操作过于频繁|访问权限|尚未加入|登录状态已变化/.test(ex.message))break}
-     }
-     busy=false;close();say('已上传 '+added+' 张。'+errors.join('；'));render()
+     await uploadSelected(files,aid,identity,author)
    },{once:true})
+ }
+ async function uploadSelected(files,aid,identity,author){
+   busy=true
+   if(identity){dialog('正在上传','<p id="album-upload-status" role="status" aria-live="polite">准备上传 '+files.length+' 张照片…</p><p class="muted">正在本地压缩并去除定位信息。</p>')}
+   let added=0,errors=[]
+   for(let i=0;i<files.length;i++){
+     if(active!==aid){errors.push('已离开相册，停止后续上传。');break}
+     const status=$('#album-upload-status');if(status)status.textContent='正在处理 '+(i+1)+' / '+files.length
+     try{const image=await normalize(files[i]);await api('upload',{albumId:aid,...(identity?{accountId:identity.id}:{author}),...image});added++}catch(ex){errors.push('第 '+(i+1)+' 张：'+ex.message);if(/容量已满|操作过于频繁|访问权限|尚未加入|登录状态已变化|账户状态已变化/.test(ex.message))break}
+   }
+   busy=false;close();say('已上传 '+added+' 张。'+errors.join('；'));render()
  }
  async function showPhoto(n){
    if(!photos.length)return
@@ -181,9 +204,18 @@ const ALBUM=(()=>{
  document.addEventListener('click',async ev=>{
    let b=ev.target.closest('[data-album]');if(!b||busy)return
    const a=b.dataset.album,fields={albumId:active},p=photos[photoIndex]
+   const mutation=a.startsWith('confirm-');if(mutation)busy=true;
    try{
-    if(a==='new')newAlbum();else if(a==='join')join();else if(a==='open'){active=b.dataset.id;sort='new';feedback='';render()}
+    if(a==='login')login();else if(a==='new')newAlbum();else if(a==='join')join();
+    else if(a==='claim'){targetClaim=b.dataset.id;const old=legacy.find(x=>x.id===targetClaim);if(!old)return;confirmAction('绑定旧相册','将「'+old.name+'」的本机'+(old.role==='owner'?'管理员':'成员')+'权限及自己上传的照片转到当前账户 '+account.nickname+'。绑定后旧设备权限将被移除。'+(old.role==='owner'?'首次升级时旧邀请码会失效，已加入成员仍可使用。':''),'confirm-claim')}
+    else if(a==='confirm-claim'){const id=targetClaim;await api('claim',{albumId:id});close();active=null;feedback='已绑定到账户，可跨设备使用。';render()}else if(a==='open'){active=b.dataset.id;sort='new';feedback='';render()}
     else if(a==='refresh'){render()}else if(a==='back'){active=null;album=null;feedback='';render()}else if(a==='close')close();else if(a==='edit')newAlbum(true)
+    else if(a==='settings')await settings()
+    else if(a==='copy-stay'){const el=$('#album-code');try{await navigator.clipboard.writeText(el.textContent);$('#settings-feedback').textContent='邀请码已复制。'}catch{const r=document.createRange();r.selectNodeContents(el);getSelection().removeAllRanges();getSelection().addRange(r)}}
+    else if(a==='rotate-only')confirmAction('更换邀请码','旧邀请码将立即失效，现有成员不受影响。','confirm-rotate-only')
+    else if(a==='confirm-rotate-only'){await api('rotate',fields);await settings();$('#settings-feedback').textContent='邀请码已更新。'}
+    else if(a==='remove-member'){targetMember=b.dataset.id;const m=settingsData?.members.find(x=>x.id===targetMember);if(m)confirmAction('移除成员','移除 '+m.nickname+' 后将无法继续查看或上传照片，旧邀请码同时失效。其他成员不受影响，已经下载的照片无法收回。','confirm-remove-member')}
+    else if(a==='confirm-remove-member'){await api('remove-member',{...fields,memberId:targetMember});await settings();$('#settings-feedback').textContent='成员已移除，邀请码已更新。'}
     else if(a==='invite')inviteUI((await api('invite',fields)).code)
     else if(a==='copy'){const el=$('#album-code');try{await navigator.clipboard.writeText(el.textContent);close();say('邀请码已复制。')}catch{const r=document.createRange();r.selectNodeContents(el);getSelection().removeAllRanges();getSelection().addRange(r)}}
     else if(a==='rotate')confirmAction('重置邀请码','旧邀请码将失效，所有普通成员必须使用新邀请码重新加入。已加载到设备上的照片无法远程收回；之后的图片请求将重新验证权限。','confirm-rotate')
@@ -197,7 +229,7 @@ const ALBUM=(()=>{
     else if(a==='confirm-delete-album'){await api('delete-album',fields);close();active=null;feedback='相册已删除。';render()}
     else if(a==='leave')confirmAction('退出相册','退出后可使用邀请码重新加入。','confirm-leave')
     else if(a==='confirm-leave'){await api('leave',fields);close();active=null;feedback='已退出相册。';render()}
-   }catch(ex){close();say(ex.message)}
+   }catch(ex){close();say(ex.message)}finally{if(mutation)busy=false}
  })
  document.addEventListener('submit',async ev=>{
    const f=ev.target;if(!['album-form','album-join','album-caption'].includes(f.id))return
@@ -214,7 +246,8 @@ const ALBUM=(()=>{
  document.addEventListener('drop',ev=>{const d=ev.target.closest('#album-drop');if(d){ev.preventDefault();d.classList.remove('dragging');upload([...ev.dataTransfer.files])}})
  document.addEventListener('keydown',ev=>{if($('#album-modal')?.open&&$('#album-caption')&&!ev.target.matches('input,textarea')&&!busy){if(ev.key==='ArrowLeft')showPhoto(photoIndex-1);if(ev.key==='ArrowRight')showPhoto(photoIndex+1)}})
  document.addEventListener('cancel',ev=>{if(ev.target.id==='album-modal'&&busy)ev.preventDefault()},true)
- function leavePage(){++version;thumbObserver?.disconnect();thumbObserver=null;if(!busy)close();active=null;album=null;photos=[];knownAlbums=[];feedback=''}
+ function leavePage(){++version;thumbObserver?.disconnect();thumbObserver=null;if(!busy)close();active=null;album=null;photos=[];knownAlbums=[];feedback='';account=null;legacy=[];migrationReady=false;settingsData=null}
  return {root,render,leavePage}
 })()
+
 

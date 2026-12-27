@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>鱼腥草研究所</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="/houttuynia/style.css?v=20261225-admin2"><link rel="stylesheet" href="./friends.css?v=5">
+<link rel="stylesheet" href="/houttuynia/style.css?v=20261225-admin2"><link rel="stylesheet" href="./friends.css?v=6">
 </head>
 <body class="friends-app">
 <header class="friends-top">
@@ -48,11 +48,11 @@
       <form id="account-edit" class="account-form" hidden><label for="edit-name">昵称</label><input id="edit-name" maxlength="16" autocomplete="nickname" required><p class="account-hint">昵称可修改（1–16 字），用于朋友间的显示名称。用户名不变。预设头像库将在素材准备好后开放。</p><div class="account-actions"><button type="button" class="account-secondary" id="cancel-edit">取消</button><button type="submit" class="account-primary">保存资料</button></div></form>
       <button type="button" class="account-secondary" id="edit-password" style="margin-top:9px">修改密码</button>
       <form id="account-password" class="account-form" hidden><label for="old-password">原密码</label><input id="old-password" type="password" maxlength="128" autocomplete="current-password" required><label for="new-password">新密码</label><input id="new-password" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="至少 6 位，避免常见数字组合" required><div class="account-actions"><button class="account-secondary" type="button" id="cancel-password">取消</button><button class="account-primary" type="submit">修改并退出所有设备</button></div></form>
-      <div class="account-state"><p>账户已独立保存。相册、账本的账户同步将在下一阶段开放，现有数据不受影响。</p></div>
+      <div class="account-state"><p>账户已独立保存。共享相册支持账户绑定；账本与种田记录仍保存在当前设备。</p></div>
       <button type="button" class="account-logout" id="account-logout">退出账户</button>
     </div>
     <button class="account-secondary" id="account-retry" type="button" hidden>重新连接</button>
-  </div><div class="info-card"><h2>数据存储</h2><p>相册使用原有设备权限；账本与种田记录保存在当前浏览器。</p></div><div class="info-card"><h2>安装与更新</h2><p>添加到桌面后可独立打开。共享相册需要联网。</p><button class="install-btn" data-install>安装指引</button></div><a class="blog-link" href="/">原网站 ↗</a></section>
+  </div><div class="info-card"><h2>数据存储</h2><p>已绑定的相册可跨设备使用；旧相册须主动绑定。账本与种田记录保存在当前浏览器。</p></div><div class="info-card"><h2>安装与更新</h2><p>添加到桌面后可独立打开。共享相册需要联网。</p><button class="install-btn" data-install>安装指引</button></div><a class="blog-link" href="/">原网站 ↗</a></section>
 </main>
 <nav class="friends-nav" aria-label="应用导航">
   <button data-route="home" data-tab="home"><span data-icon="home"></span><span>首页</span></button>
@@ -61,7 +61,8 @@
   <button data-route="profile" data-tab="profile"><span data-icon="user"></span><span>我的</span></button>
 </nav>
 <dialog id="install-dialog"><h2>添加到手机桌面</h2><p>苹果：使用 Safari 打开，分享 → 添加到主屏幕。</p><p>安卓：使用支持安装的浏览器打开，菜单 → 安装应用或添加到主屏幕。</p><p>微信：可直接使用网页；如无法安装，请选择在系统浏览器打开。</p><button class="install-btn" id="close-install">知道了</button></dialog>
-<script src="/houttuynia/album.js?v=20261227-account-name"></script><script src="./friends.js?v=5"></script>
-<script src="./account.js?v=5"></script>
+<script src="/houttuynia/album.js?v=20261227-album-accounts"></script><script src="./friends.js?v=6"></script>
+<script src="./account.js?v=6"></script>
 </body></html>
+
 

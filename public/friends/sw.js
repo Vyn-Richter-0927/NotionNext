@@ -1,11 +1,11 @@
 // Cache only this app's static shell, never photos, account data, or authenticated APIs.
-const VERSION='v5', PREFIX='friends-shell:'+self.registration.scope+':',CACHE=PREFIX+VERSION;
+const VERSION='v6', PREFIX='friends-shell:'+self.registration.scope+':',CACHE=PREFIX+VERSION;
 const scope=new URL(self.registration.scope);
 const staticPaths=['app','app.html','friends.css','friends.js','account.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(x=>new URL(x,scope).pathname);
 const CANONICAL=new URL('app',scope).href;
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
- await cache.addAll(['app','friends.css?v=5','friends.js?v=5','account.js?v=5','icon-192.png','icon-512.png','manifest.webmanifest'].map(x=>new Request(new URL(x,scope),{credentials:'omit',cache:'reload'})));
+ await cache.addAll(['app','friends.css?v=6','friends.js?v=6','account.js?v=6','icon-192.png','icon-512.png','manifest.webmanifest'].map(x=>new Request(new URL(x,scope),{credentials:'omit',cache:'reload'})));
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -14,11 +14,12 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 })()));
 self.addEventListener('fetch',event=>{
  const req=event.request,url=new URL(req.url);
- if(req.method!=='GET'||url.origin!==scope.origin||!staticPaths.includes(url.pathname)|| (url.search&&url.search!=='?v=5'))return;
+ if(req.method!=='GET'||url.origin!==scope.origin||!staticPaths.includes(url.pathname)|| (url.search&&url.search!=='?v=6'))return;
  event.respondWith((async()=>{try{
   const res=await fetch(req);
   if(res.ok&&!res.redirected){try{const cache=await caches.open(CACHE);await cache.put(req,res.clone())}catch{}}
   return res;
  }catch{const cache=await caches.open(CACHE);return (await cache.match(req))||(req.mode==='navigate'?await cache.match(CANONICAL):undefined)||Response.error()}})());
 });
+
 
