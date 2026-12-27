@@ -7,15 +7,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>鱼腥草研究所</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="/houttuynia/style.css?v=20261225-admin2"><link rel="stylesheet" href="./friends.css?v=8">
+<link rel="stylesheet" href="/houttuynia/style.css?v=20261225-admin2"><link rel="stylesheet" href="./friends.css?v=9">
 <link rel="stylesheet" href="/houttuynia/album-interactions.css?v=1"></head>
-<body class="friends-app">
+<body class="friends-app" data-app-build="9">
 <header class="friends-top">
   <div class="friends-brand"><img src="./icon-192.png" alt="" width="38" height="38"><div><strong>鱼腥草研究所</strong><small>HOUTTUYNIA LAB</small></div></div>
   <button class="install-btn" id="install" type="button">添加到桌面</button>
 </header>
+<div id="offline-note" class="offline-note" role="status" hidden>当前离线 · 相册、账户同步等功能需要联网。</div>
 <main id="friends-main">
-  <section id="home" data-screen><div class="page-heading"><h1>首页</h1><p>和朋友一起分享，也让日常更方便。</p></div><div class="category-list" id="home-categories"></div></section>
+  <section id="home" data-screen><div class="page-heading"><h1>首页</h1><p>和朋友一起分享，也让日常更方便。</p></div><div class="category-list" id="home-categories" aria-busy="true"><div class="startup-card"></div><div class="startup-card"></div><div class="startup-card"></div></div></section>
   <section id="shared" data-screen hidden><div class="page-heading"><h1>共享空间</h1><p>和朋友共同维护的空间。</p></div><div class="feature-list" id="shared-features"></div></section>
   <section id="tools" data-screen hidden><div class="page-heading"><h1>工具箱</h1><p>按用途选择你需要的工具。</p></div><div class="category-list" id="tools-categories"></div></section>
   <section id="life" data-screen hidden><button class="back-btn" data-route="tools">‹ 工具箱</button><div class="page-heading subheading"><h1>日常生活</h1><p>用于日常生活的便利工具。</p></div><div class="feature-list" id="life-features"></div></section>
@@ -48,22 +49,23 @@
       <form id="account-edit" class="account-form" hidden><label for="edit-name">昵称</label><input id="edit-name" maxlength="16" autocomplete="nickname" required><p class="account-hint">昵称可修改（1–16 字），用于朋友间的显示名称。用户名不变。预设头像库将在素材准备好后开放。</p><div class="account-actions"><button type="button" class="account-secondary" id="cancel-edit">取消</button><button type="submit" class="account-primary">保存资料</button></div></form>
       <button type="button" class="account-secondary" id="edit-password" style="margin-top:9px">修改密码</button>
       <form id="account-password" class="account-form" hidden><label for="old-password">原密码</label><input id="old-password" type="password" maxlength="128" autocomplete="current-password" required><label for="new-password">新密码</label><input id="new-password" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="至少 6 位，避免常见数字组合" required><div class="account-actions"><button class="account-secondary" type="button" id="cancel-password">取消</button><button class="account-primary" type="submit">修改并退出所有设备</button></div></form>
-      <div class="account-state"><p>账户已独立保存。共享相册支持账户绑定；账本与种田记录仍保存在当前设备。</p></div>
+      <div class="account-state"><p>账户已独立保存。已绑定相册及登录后的账单可跨设备同步；账单附图、种田记录仅保存在当前设备。</p></div>
       <button type="button" class="account-logout" id="account-logout">退出账户</button>
     </div>
     <button class="account-secondary" id="account-retry" type="button" hidden>重新连接</button>
-  </div><div class="info-card"><h2>数据存储</h2><p>已绑定的相册可跨设备使用；旧相册须主动绑定。账本与种田记录保存在当前浏览器。</p></div><div class="info-card"><h2>安装与更新</h2><p>添加到桌面后可独立打开。共享相册需要联网。</p><button class="install-btn" data-install>安装指引</button></div><a class="blog-link" href="/">原网站 ↗</a></section>
-</main>
+  </div><div class="info-card"><h2>数据存储</h2><p>已绑定相册、登录后的账单可跨设备使用。旧相册和旧账单需主动导入；账单附图及种田规划保存在本机。</p></div><div class="info-card"><h2>安装与更新</h2><p id="install-state">添加到桌面后可独立打开。</p><div class="pwa-actions"><button class="install-btn" data-install>安装指引</button><button class="install-btn" id="check-update" type="button">检查更新</button><button class="install-btn update-available" id="apply-update" type="button" hidden>更新并重启</button></div><p id="update-state" role="status" aria-live="polite"></p></div><a class="blog-link" href="/">原网站 ↗</a></section>
+<noscript><p class="info-card">请启用 JavaScript 后重新打开研究所。</p></noscript></main>
 <nav class="friends-nav" aria-label="应用导航">
   <button data-route="home" data-tab="home"><span data-icon="home"></span><span>首页</span></button>
   <button data-route="shared" data-tab="shared"><span data-icon="people"></span><span>共享</span></button>
   <button data-route="tools" data-tab="tools"><span data-icon="grid"></span><span>工具</span></button>
   <button data-route="profile" data-tab="profile"><span data-icon="user"></span><span>我的</span></button>
 </nav>
-<dialog id="install-dialog"><h2>添加到手机桌面</h2><p>苹果：使用 Safari 打开，分享 → 添加到主屏幕。</p><p>安卓：使用支持安装的浏览器打开，菜单 → 安装应用或添加到主屏幕。</p><p>微信：可直接使用网页；如无法安装，请选择在系统浏览器打开。</p><button class="install-btn" id="close-install">知道了</button></dialog>
-<script src="/houttuynia/album.js?v=20261227-photo-interactions"></script><script src="./friends.js?v=8"></script>
-<script src="./account.js?v=8"></script>
+<dialog id="install-dialog"><div class="install-heading"><h2>添加到手机桌面</h2><button class="install-close" id="close-install" type="button" aria-label="关闭">×</button></div><div id="install-steps"></div><div class="pwa-actions"><button class="install-btn" id="copy-app-link" type="button">复制应用链接</button></div><input id="app-link" readonly aria-label="应用链接" hidden><p id="install-feedback" role="status" aria-live="polite"></p></dialog>
+<script defer src="./friends.js?v=9"></script>
+<script defer src="./account.js?v=9"></script>
 </body></html>
+
 
 
 
