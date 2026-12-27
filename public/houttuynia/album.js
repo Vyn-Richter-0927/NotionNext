@@ -133,18 +133,22 @@ const ALBUM=(()=>{
  }
  async function upload(files){
    if(busy||!active||!files.length)return
-   let aid=active,name='';try{name=localStorage.getItem('ht_album_author')||''}catch{}
-   dialog('上传 '+files.length+' 张照片','<form id="album-upload-form" class="album-form"><label>上传者昵称<input name="author" required maxlength="30" value="'+e(name)+'"></label><p class="muted">支持常见图片及 HEIC/HEIF，本地转换并去除定位等元数据；HDR 色彩可能变化。每张处理后最多 2 MB。</p><div class="album-form-actions"><button class="primary" type="submit">确认上传</button></div><p id="album-upload-status" role="status"></p></form>')
+   let aid=active,name='',identity=null;busy=true;
+   try{identity=(await api('upload-identity',{albumId:aid})).account}catch(ex){say(ex.message);return}finally{busy=false}
+   if(active!==aid)return;
+   if(!identity)try{name=localStorage.getItem('ht_album_author')||''}catch{}
+   const authorField=identity?'<p>上传者：<strong>'+e(identity.nickname)+'</strong></p>':'<label>上传者昵称<input name="author" required maxlength="30" value="'+e(name)+'"></label>';
+   dialog('上传 '+files.length+' 张照片','<form id="album-upload-form" class="album-form">'+authorField+'<p class="muted">支持常见图片及 HEIC/HEIF，本地转换并去除定位等元数据；HDR 色彩可能变化。每张处理后最多 2 MB。</p><div class="album-form-actions"><button class="primary" type="submit">确认上传</button></div><p id="album-upload-status" role="status"></p></form>')
    $('#album-upload-form').addEventListener('submit',async ev=>{
      ev.preventDefault();if(busy)return;busy=true
-     let form=ev.target,author=new FormData(form).get('author').trim()
+     let form=ev.target,author=identity?identity.nickname:String(new FormData(form).get('author')||'').trim()
      if(!author){busy=false;return}
      form.querySelector('button[type=submit]').disabled=true
-     try{localStorage.setItem('ht_album_author',author)}catch{}
+     if(!identity)try{localStorage.setItem('ht_album_author',author)}catch{}
      let added=0,errors=[]
      for(let i=0;i<files.length;i++){
        const status=$('#album-upload-status');if(status)status.textContent='正在处理 '+(i+1)+' / '+files.length
-       try{const image=await normalize(files[i]);await api('upload',{albumId:aid,author,...image});added++}catch(ex){errors.push('第 '+(i+1)+' 张：'+ex.message);if(/容量已满|操作过于频繁|访问权限|尚未加入/.test(ex.message))break}
+       try{const image=await normalize(files[i]);await api('upload',{albumId:aid,...(identity?{accountId:identity.id}:{author}),...image});added++}catch(ex){errors.push('第 '+(i+1)+' 张：'+ex.message);if(/容量已满|操作过于频繁|访问权限|尚未加入|登录状态已变化/.test(ex.message))break}
      }
      busy=false;close();say('已上传 '+added+' 张。'+errors.join('；'));render()
    },{once:true})
